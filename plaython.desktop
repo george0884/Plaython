@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Plaython
+GenericName=Reproductor multimedia
+Comment=Reproduce música y vídeo
+Exec=plaython %U
+Icon=plaython
+Terminal=false
+Categories=AudioVideo;Audio;Video;Player;
+Keywords=música;vídeo;reproductor;mp3;
+StartupWMClass=plaython
+MimeType=audio/mpeg;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/opus;audio/mp4;audio/aac;audio/x-wav;audio/x-ms-wma;audio/x-mpegurl;video/mp4;video/x-matroska;video/webm;video/x-msvideo;video/quicktime;video/mpeg;video/x-ms-wmv;video/x-flv;video/ogg;

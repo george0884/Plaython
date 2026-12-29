@@ -1,0 +1,208 @@
+import os
+import random
+import wave
+
+import pytest
+
+from plaython.engine import EQ_PRESETS, eq_filter
+from plaython.library import Library, matches
+from plaython.media import format_time, read_tags, read_track, to_path, write_tags
+from plaython.playlists import read_m3u, write_m3u
+from plaython.playqueue import REPEAT_ALL, REPEAT_ONE, PlayQueue
+
+
+def make_wav(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(8000)
+        out.writeframes(b"\0\0" * 8000)
+    return str(path)
+
+
+def names(queue):
+    return [item["n"] for item in queue.items]
+
+
+def items(count, start=0):
+    return [{"n": n} for n in range(start, start + count)]
+
+
+@pytest.fixture
+def library(tmp_path):
+    lib = Library(str(tmp_path / "lib.db"))
+    yield lib
+    lib.close()
+
+
+def test_queue_advances_and_stops_at_end():
+    queue = PlayQueue()
+    queue.set(items(3), 1)
+    assert queue.next()["n"] == 2
+    assert queue.next() is None
+    assert queue.current["n"] == 2
+    queue.repeat = REPEAT_ALL
+    assert queue.next()["n"] == 0
+    assert queue.previous()["n"] == 2
+
+
+def test_repeat_one_only_on_auto_advance():
+    queue = PlayQueue()
+    queue.set(items(2))
+    queue.repeat = REPEAT_ONE
+    assert queue.next(auto=True)["n"] == 0
+    assert queue.next()["n"] == 1
+
+
+def test_shuffle_plays_everything_once():
+    queue = PlayQueue(random.Random(1))
+    queue.set(items(20), 5)
+    queue.set_shuffle(True)
+    heard = [queue.current["n"]]
+    while (item := queue.next()) is not None:
+        heard.append(item["n"])
+    assert heard[0] == 5
+    assert sorted(heard) == list(range(20))
+    assert heard != list(range(20))
+
+
+@pytest.mark.parametrize("shuffle", [False, True])
+def test_play_next_goes_right_after_current(shuffle):
+    queue = PlayQueue(random.Random(2))
+    queue.set(items(5), 2)
+    queue.set_shuffle(shuffle)
+    queue.add(items(2, 100), after_current=True)
+    assert [queue.next()["n"], queue.next()["n"]] == [100, 101]
+
+
+@pytest.mark.parametrize("shuffle", [False, True])
+def test_remove_and_move_keep_current(shuffle):
+    queue = PlayQueue(random.Random(3))
+    queue.set(items(6), 3)
+    queue.set_shuffle(shuffle)
+    assert queue.remove([0, 5]) is False
+    assert queue.current["n"] == 3
+    queue.move(0, 3)
+    assert names(queue) == [2, 3, 4, 1]
+    assert queue.current["n"] == 3
+    assert queue.remove([queue.index]) is True
+    heard = {queue.current["n"]}
+    queue.repeat = REPEAT_ALL
+    for _ in range(2 * len(queue.items)):
+        heard.add(queue.next()["n"])
+    assert heard == {1, 2, 4}
+
+
+def test_queue_empties():
+    queue = PlayQueue()
+    queue.set(items(1))
+    queue.remove([0])
+    assert queue.current is None
+    assert queue.next() is None
+    queue.add(items(1))
+    assert queue.next()["n"] == 0
+
+
+def test_scan_adds_updates_and_removes(library, tmp_path):
+    music = tmp_path / "m"
+    first, second = make_wav(music / "a.wav"), make_wav(music / "sub" / "b.wav")
+    make_wav(music / ".oculto" / "c.wav")
+    library.add_folder(str(music))
+    assert library.scan() == 2
+    assert library.scan() == 0
+    library.set_favorite(first, True)
+    library.mark_played(first)
+    os.utime(first, (1, 1))
+    os.remove(second)
+    assert library.scan() == 2
+    (track,) = library.view("songs")
+    assert (track["path"], track["favorite"], track["plays"]) == (first, 1, 1)
+    assert track["duration"] == pytest.approx(1)
+
+
+def test_unmounted_folder_keeps_tracks(library, tmp_path):
+    music = tmp_path / "usb"
+    make_wav(music / "a.wav")
+    library.add_folder(str(music))
+    library.scan()
+    music.rename(tmp_path / "otro")
+    library.scan()
+    assert len(library.view("songs")) == 1
+    music.mkdir()
+    library.scan()
+    assert len(library.view("songs")) == 1
+
+
+def test_remove_folder_keeps_nested_and_similar_names(library, tmp_path):
+    for name in ("m/a.wav", "m/in/b.wav", "m2/c.wav"):
+        make_wav(tmp_path / name)
+    for name in ("m", "m/in", "m2"):
+        library.add_folder(str(tmp_path / name))
+    library.scan()
+    library.remove_folder(str(tmp_path / "m"))
+    assert {t["title"] for t in library.view("songs")} == {"b", "c"}
+
+
+def test_playlists(library, tmp_path):
+    path = make_wav(tmp_path / "a.wav")
+    first, second = library.create_playlist("Mix"), library.create_playlist("Mix")
+    assert [p["name"] for p in library.playlists()] == ["Mix", "Mix (2)"]
+    assert library.rename_playlist(second, "Mix") is False
+    library.add_to_playlist(first, [path, path])
+    assert [t["title"] for t in library.playlist_tracks(first)] == ["a", "a"]
+    library.delete_playlist(first)
+    assert library.playlist_paths(first) == []
+
+
+def test_search_ignores_accents_and_case():
+    track = {"title": "Canción", "artist": "Ángel", "album": "", "genre": ""}
+    assert matches(track, "cancion ANGEL")
+    assert not matches(track, "otra")
+
+
+def test_m3u_roundtrip_and_relative_paths(tmp_path):
+    song = make_wav(tmp_path / "dir" / "ñandú.wav")
+    write_m3u(str(tmp_path / "x.m3u"), [read_track(song), read_track("http://radio.example/live")])
+    assert read_m3u(str(tmp_path / "x.m3u")) == [song, "http://radio.example/live"]
+    (tmp_path / "rel.m3u").write_text("#EXTM3U\ndir/ñandú.wav\n", encoding="latin-1")
+    assert read_m3u(str(tmp_path / "rel.m3u")) == [song]
+
+
+def test_broken_file_falls_back_to_name(tmp_path):
+    broken = tmp_path / "roto.mp3"
+    broken.write_bytes(b"no es audio")
+    assert read_track(str(broken))["title"] == "roto"
+
+
+def test_helpers():
+    assert format_time(None) == "0:00"
+    assert format_time(3725) == "1:02:05"
+    assert to_path("file:///a/b%20c.mp3") == "/a/b c.mp3"
+    assert eq_filter(EQ_PRESETS["Plano"]) == ""
+    assert "volume=-5dB" in eq_filter(EQ_PRESETS["Rock"])
+    assert all(len(gains) == 10 for gains in EQ_PRESETS.values())
+
+
+def make_flac(path):
+    """FLAC sin audio: solo la cabecera, suficiente para guardar etiquetas."""
+    rate, channels, bits, samples = 44100, 2, 16, 44100
+    packed = (rate << 44) | ((channels - 1) << 41) | ((bits - 1) << 36) | samples
+    info = (4096).to_bytes(2, "big") * 2 + bytes(6) + packed.to_bytes(8, "big") + bytes(16)
+    path.write_bytes(b"fLaC" + b"\x80" + len(info).to_bytes(3, "big") + info)
+    return str(path)
+
+
+def test_edit_tags_changes_only_what_is_given(tmp_path):
+    path = make_flac(tmp_path / "a.flac")
+    write_tags(path, {"title": "Uno", "artist": "Ella", "date": "2020-05-01", "tracknumber": "3/12"})
+    write_tags(path, {"title": "Dos", "artist": ""})
+    assert read_tags(path)["artist"] == ""
+    track = read_track(path)
+    assert (track["title"], track["year"], track["track"]) == ("Dos", 2020, 3)
+
+
+def test_unsupported_file_rejects_tags(tmp_path):
+    (tmp_path / "x.txt").write_text("texto")
+    with pytest.raises(ValueError):
+        write_tags(str(tmp_path / "x.txt"), {"title": "x"})

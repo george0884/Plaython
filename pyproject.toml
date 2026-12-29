@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plaython"
+description = "Reproductor de música y vídeo de código abierto"
+readme = "README.md"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{ name = "george0884" }]
+requires-python = ">=3.10"
+dependencies = ["PySide6-Essentials>=6.6", "mpv>=1.0.6", "mutagen>=1.46"]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[project.gui-scripts]
+plaython = "plaython.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/george0884/Plaython"
+
+[tool.setuptools]
+packages = ["plaython"]
+
+[tool.setuptools.package-data]
+plaython = ["plaython.svg"]
+
+[tool.setuptools.dynamic]
+version = { attr = "plaython.__version__" }
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["SIM102", "SIM905"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
