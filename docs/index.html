@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es" data-theme="noche">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plaython: reproductor de música y vídeo para Linux</title>
+<meta name="description" content="Reproductor libre de música y vídeo para Linux, con biblioteca, ecualizador, fundido entre canciones, reproducción sin pausas y casi cualquier formato.">
+<meta name="theme-color" content="#0f1217">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es">
+<meta property="og:title" content="Plaython">
+<meta property="og:description" content="Toda tu música. Todos tus vídeos. Un solo reproductor, libre y para Linux.">
+<meta property="og:url" content="https://george0884.github.io/Plaython/">
+<meta property="og:image" content="https://george0884.github.io/Plaython/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM16 5h3v14h-3z"/></symbol>
+  <symbol id="i-previous" viewBox="0 0 24 24"><path d="M19 5L9 12l10 7zM5 5h3v14H5z"/></symbol>
+</svg>
+
+<a class="skip" href="#contenido">Saltar al contenido</a>
+
+<header class="top">
+  <a class="brand" href="#inicio"><img src="icon.svg" alt="" width="32" height="32">Plaython</a>
+  <nav aria-label="Secciones">
+    <a href="#sonido">Sonido</a>
+    <a href="#temas">Temas</a>
+    <a href="#video">Vídeo</a>
+    <a href="https://github.com/george0884/Plaython">GitHub</a>
+    <a class="pill" href="#instalar">Instalar</a>
+  </nav>
+</header>
+
+<main id="contenido">
+  <section class="hero" id="inicio">
+    <canvas id="spectrum" aria-hidden="true"></canvas>
+    <div class="hero-text">
+      <h1>Toda tu música.<br>Todos tus vídeos.</h1>
+      <p class="lead">Un reproductor libre para Linux con la biblioteca de Windows Media, el carácter de Winamp y el aguante de VLC.</p>
+      <div class="actions">
+        <button class="button primary" type="button" data-do="toggle"><svg aria-hidden="true"><use href="#i-play"/></svg><span data-label>Dale al play</span></button>
+        <a class="button" href="#instalar">Instalar</a>
+      </div>
+      <p class="hint">Esta página suena. Usa <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> <kbd>B</kbd>, como en el programa.</p>
+    </div>
+  </section>
+
+  <figure class="shot">
+    <img id="shot" src="noche.webp" width="2360" height="1400" alt="Ventana de Plaython: biblioteca de álbumes a la izquierda, cola de reproducción a la derecha y controles abajo">
+  </figure>
+
+  <section class="roots" aria-labelledby="roots-title">
+    <h2 id="roots-title">Lo mejor de tres clásicos</h2>
+    <div class="columns">
+      <div>
+        <h3>De Windows Media</h3>
+        <p>La biblioteca. Artistas, álbumes con carátula, géneros, favoritos, lo más escuchado y un editor de etiquetas para una pista o para cien.</p>
+      </div>
+      <div>
+        <h3>De Winamp</h3>
+        <p>El carácter. Ecualizador, visualizaciones, modo compacto, una cola que se ordena arrastrando y las teclas de siempre.</p>
+      </div>
+      <div>
+        <h3>De VLC</h3>
+        <p>El todoterreno. Le das un archivo y lo abre: MP3, FLAC, MKV, MP4, WMV, subtítulos, radios por internet.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="sonido" aria-labelledby="fade-title">
+    <div class="split">
+      <div>
+        <h2 id="fade-title">Una canción entra mientras la otra se va</h2>
+        <p>Elige cuántos segundos se mezclan. Con el fundido a cero, los discos en directo y las sesiones se enlazan <strong>sin un solo silencio</strong> entre pistas.</p>
+        <div class="field">
+          <label for="fade">Fundido</label>
+          <output id="fade-value" for="fade">6 segundos</output>
+          <input id="fade" type="range" min="0" max="12" step="2" value="6">
+        </div>
+        <button class="button" type="button" id="hear-fade"><svg aria-hidden="true"><use href="#i-play"/></svg>Escuchar el cambio</button>
+      </div>
+      <canvas id="waves" role="img" aria-label="Dos ondas de sonido que se solapan durante el fundido"></canvas>
+    </div>
+  </section>
+
+  <section class="eq" aria-labelledby="eq-title">
+    <div class="eq-head">
+      <div>
+        <h2 id="eq-title">Diez bandas a tu gusto</h2>
+        <p>Es el ecualizador del programa, con los mismos ajustes. Pon la música y mueve los controles.</p>
+      </div>
+      <div class="presets" id="presets" role="group" aria-label="Ajustes predefinidos"></div>
+    </div>
+    <div class="bands" id="bands"></div>
+  </section>
+
+  <section class="band" id="temas" aria-labelledby="themes-title">
+    <h2 id="themes-title">Cámbiale la cara</h2>
+    <p>Tres temas incluidos. Elige uno y la página también se cambia.</p>
+    <div class="themes" role="group" aria-label="Temas">
+      <button type="button" data-theme-name="noche" aria-pressed="true"><i></i><b>Noche</b><span>Oscuro y tranquilo</span></button>
+      <button type="button" data-theme-name="clasico" aria-pressed="false"><i></i><b>Clásico</b><span>Verde sobre negro, como en los 2000</span></button>
+      <button type="button" data-theme-name="claro" aria-pressed="false"><i></i><b>Claro</b><span>Para trabajar de día</span></button>
+    </div>
+  </section>
+
+  <section id="video" aria-labelledby="video-title">
+    <h2 id="video-title">Y con los vídeos, sin peros</h2>
+    <dl class="specs">
+      <div><dt>Subtítulos</dt><dd>Incrustados o en archivo aparte. Cambia su tamaño, su posición y el desfase.</dd></div>
+      <div><dt>Imagen</dt><dd>Brillo, contraste, zoom, giro, proporción y desentrelazado.</dd></div>
+      <div><dt>Precisión</dt><dd>Avanza fotograma a fotograma, repite un tramo A-B o guarda una captura.</dd></div>
+      <div><dt>Pistas</dt><dd>Varios idiomas de audio y capítulos, siempre a mano en el menú.</dd></div>
+      <div><dt>Velocidad</dt><dd>De 0,5× a 2×, para estudiar una canción o terminar antes una charla.</dd></div>
+      <div><dt>Escritorio</dt><dd>Teclas multimedia, control desde el panel y la sesión tal como la dejaste.</dd></div>
+    </dl>
+  </section>
+
+  <section class="band install" id="instalar" aria-labelledby="install-title">
+    <h2 id="install-title">Instálalo en tres líneas</h2>
+    <p>Para Debian 12, Ubuntu 24.04, Arch, Fedora, sus derivados y versiones posteriores.</p>
+    <div class="code">
+      <pre><code id="command">git clone https://github.com/george0884/Plaython
+cd Plaython
+./install.sh</code></pre>
+      <button class="button" type="button" id="copy">Copiar</button>
+    </div>
+    <p class="hint">Queda en tu menú de aplicaciones. Para quitarlo, <code>./install.sh --uninstall</code>.</p>
+  </section>
+</main>
+
+<footer>
+  <p>© 2026 george0884. Software libre con licencia <a href="https://github.com/george0884/Plaython/blob/main/LICENSE">GPL-3.0</a>.</p>
+  <p>Windows Media, Winamp y VLC son marcas de sus propietarios, sin relación con este proyecto.</p>
+</footer>
+
+<div class="player" role="region" aria-label="Reproductor de demostración">
+  <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posición">
+  <div class="player-row">
+    <div class="now">
+      <span class="cover" id="cover" aria-hidden="true">A</span>
+      <span><b id="title">Amanecer</b><small id="artist">Demo creada en tu navegador</small></span>
+    </div>
+    <div class="buttons">
+      <button type="button" data-do="previous" aria-label="Anterior (Z)"><svg aria-hidden="true"><use href="#i-previous"/></svg></button>
+      <button type="button" data-do="toggle" class="big" aria-label="Reproducir"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
+      <button type="button" data-do="next" aria-label="Siguiente (B)"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+      <button type="button" data-do="stop" aria-label="Detener (V)"><svg aria-hidden="true"><use href="#i-stop"/></svg></button>
+    </div>
+    <div class="right">
+      <span class="time" id="time">0:00 / 0:32</span>
+      <input id="volume" type="range" min="0" max="100" value="60" aria-label="Volumen">
+    </div>
+  </div>
+</div>
+</body>
+</html>

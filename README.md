@@ -1,2 +1,99 @@
 # Plaython
-Reproductor de música Open source 
+
+Reproductor de música y vídeo de código abierto para Linux. Reúne la
+biblioteca de Windows Media Player, los atajos y el aire clásico de Winamp, y
+las herramientas de vídeo de VLC.
+
+**[Web del proyecto](https://george0884.github.io/Plaython/)**, con una demostración que suena.
+
+![Biblioteca de álbumes](docs/noche.webp)
+
+![Tema clásico con visualización](docs/clasico.webp)
+
+## Qué hace
+
+**Biblioteca**
+- Canciones, artistas, álbumes con carátula, géneros y vídeos
+- Búsqueda que ignora acentos y mayúsculas
+- Favoritos, más reproducidas y añadidas recientemente
+- Listas de reproducción, con importación y exportación M3U
+- Editor de etiquetas, para una o varias pistas a la vez
+
+**Música**
+- MP3, FLAC, OGG, Opus, M4A, WMA, WAV y casi cualquier otro formato
+- Reproducción sin pausas entre pistas
+- Fundido entre canciones, de 2 a 12 segundos
+- Ecualizador de 10 bandas con ajustes predefinidos
+- Cuatro visualizaciones: barras, espectro, ondas y osciloscopio
+- Cola que se reordena arrastrando, aleatorio y repetición
+- Radio y otros flujos por URL
+
+**Vídeo**
+- MP4, MKV, AVI, WebM, MOV, WMV y más, con aceleración por hardware
+- Subtítulos, pistas de audio y capítulos
+- Brillo, contraste, zoom, giro, proporción y desentrelazado
+- Sincronía de audio y subtítulos, avance por fotogramas y capturas
+
+**Además**
+- Velocidad de 0,5× a 2×, repetición de un tramo A-B y apagado automático
+- Temas Noche, Clásico y Claro, modo compacto y pantalla completa
+- Teclas multimedia y controles del escritorio (MPRIS)
+- Recuerda la cola y la posición al cerrar
+
+## Instalación
+
+Para Debian 12, Ubuntu 24.04, Arch, Fedora, sus derivados y versiones
+posteriores:
+
+```bash
+git clone https://github.com/george0884/Plaython
+cd Plaython
+./install.sh
+```
+
+Para actualizar, `git pull` y `./install.sh`. Para desinstalar,
+`./install.sh --uninstall`, que conserva la biblioteca y los ajustes.
+
+En Fedora, algunos formatos necesitan los códecs de RPM Fusion.
+
+## Uso
+
+Ábrelo desde el menú de aplicaciones o desde la terminal:
+
+```bash
+plaython                          # recupera la última sesión
+plaython cancion.mp3 ~/Vídeos     # archivos, carpetas, listas M3U o URL
+```
+
+| Tecla | Acción |
+| --- | --- |
+| `Z` `X` `C` `V` `B` | Anterior, reproducir, pausa, detener y siguiente |
+| `Espacio` | Reproducir o pausar |
+| `Mayús` + `←` `→` | Saltar 10 segundos |
+| `Ctrl` + `↑` `↓` | Volumen |
+| `F` o `F11` | Pantalla completa |
+| `,` `.` | Fotograma anterior y siguiente |
+| `Ctrl+R` | Marcar y repetir un tramo A-B |
+| `Ctrl+E` | Ecualizador |
+| `Ctrl+I` | Imagen, subtítulos y sincronía |
+| `Ctrl+3` | Modo compacto |
+| `Ctrl+F` | Buscar |
+
+## Desarrollo
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/python -m plaython
+.venv/bin/ruff check .
+xvfb-run -a .venv/bin/pytest
+```
+
+La web está en `docs/`, sin dependencias ni compilación. Para verla en local:
+`python3 -m http.server -d docs`.
+
+## Licencia
+
+[GPL-3.0](LICENSE) © george0884
+
+Las tipografías de la web, Unbounded y Onest, usan la SIL Open Font License.

@@ -1,0 +1,1246 @@
+"""Ventana principal."""
+
+import html
+import json
+import os
+from datetime import datetime
+from pathlib import Path
+
+from PySide6.QtCore import QEvent, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QKeySequence
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QApplication,
+    QFileDialog,
+    QHBoxLayout,
+    QHeaderView,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMainWindow,
+    QMenu,
+    QMessageBox,
+    QPushButton,
+    QSplitter,
+    QStackedWidget,
+    QTableView,
+    QToolButton,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from . import __version__
+from .desktop import Desktop
+from .dialogs import AdjustDialog, EqualizerDialog, FoldersDialog, TagDialog
+from .engine import VISUALIZATIONS, Engine
+from .library import Library, fold
+from .media import (
+    MEDIA_EXTS,
+    PLAYLIST_EXTS,
+    SUBTITLE_EXTS,
+    find_media,
+    format_time,
+    is_url,
+    read_cover,
+    to_path,
+)
+from .player import Player
+from .playlists import read_m3u, write_m3u
+from .playqueue import REPEAT_ALL, REPEAT_OFF, REPEAT_ONE
+from .widgets import (
+    THEMES,
+    ClickSlider,
+    CoverWidget,
+    TrackModel,
+    VideoWidget,
+    cover_pixmap,
+    icon,
+    placeholder_cover,
+    stylesheet,
+    theme,
+    tool_button,
+)
+
+ROLE = Qt.ItemDataRole.UserRole
+SPEEDS = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
+ASPECTS = {"Automática": "-1", "16:9": "16:9", "4:3": "4:3", "21:9": "21:9"}
+VIEW_NAMES = {
+    "songs": "Canciones",
+    "artist": "Artistas",
+    "album": "Álbumes",
+    "genre": "Géneros",
+    "videos": "Vídeos",
+    "favorites": "Favoritos",
+    "most_played": "Más reproducidas",
+    "recent": "Añadidas recientemente",
+}
+UNKNOWN = "(Desconocido)"
+CROSSFADES = {"No (sin pausas)": 0, **{f"{seconds} segundos": seconds for seconds in (2, 4, 6, 8, 12)}}
+SLEEP = {"No": 0, "Al acabar la pista": -1, "15 minutos": 15, "30 minutos": 30, "1 hora": 60, "2 horas": 120}
+
+
+class ScanThread(QThread):
+    progress = Signal(int, int)
+    done = Signal(int)
+
+    def __init__(self, filename: str, parent=None):
+        super().__init__(parent)
+        self._filename = filename
+
+    def run(self) -> None:
+        library = Library(self._filename)  # SQLite pide una conexión por hilo
+        try:
+            self.done.emit(library.scan(self.progress.emit, self.isInterruptionRequested))
+        finally:
+            library.close()
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, library: Library, settings: QSettings, **engine_options):
+        super().__init__()
+        self.library = library
+        self.settings = settings
+        self.engine = Engine(self, **engine_options)
+        self.player = Player(self.engine, library, self)
+        self.view: tuple[str, object] = ("songs", None)
+        self._scan: ScanThread | None = None
+        self._scan_again = False
+        self._equalizer: EqualizerDialog | None = None
+        self._covers: dict[str, QIcon] = {}
+        self._pending_covers: list[tuple[QListWidgetItem, dict]] = []
+        self._muted = False
+        self._mini = False
+        self._normal_geometry = None
+        self._gains = [int(g) for g in json.loads(settings.value("equalizer", "[]"))]
+        if len(self._gains) != 10:
+            self._gains = [0] * 10
+
+        self.setWindowTitle("Plaython")
+        self.setAcceptDrops(True)
+        self.resize(1180, 740)
+        saved_theme = settings.value("theme", "Noche")
+        self._theme = saved_theme if saved_theme in THEMES else "Noche"
+        QApplication.instance().setStyleSheet(stylesheet(self._theme))
+        self._adjust: AdjustDialog | None = None
+        self._sleep_timer = QTimer(self, singleShot=True)
+        self._sleep_timer.timeout.connect(self.player.pause)
+        self._build_ui()
+        self._build_menus()
+        self._connect()
+        self._restore()
+        self.desktop = Desktop(self)
+        QApplication.instance().installEventFilter(self)
+
+    # Construcción
+
+    def _build_ui(self) -> None:
+        self.sidebar = QTreeWidget()
+        self.sidebar.setHeaderHidden(True)
+        self.sidebar.setIndentation(12)
+        self.sidebar.setMinimumWidth(150)
+        self.sidebar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._fill_sidebar()
+
+        self.back = tool_button("back", "Volver")
+        self.heading = QLabel()
+        self.heading.setStyleSheet("font-size: 16pt; font-weight: 600;")
+        self.count = QLabel()
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Buscar (Ctrl+F)")
+        self.search.setClearButtonEnabled(True)
+        self.search.setMaximumWidth(280)
+        header = QHBoxLayout()
+        header.setContentsMargins(12, 10, 12, 6)
+        header.addWidget(self.back)
+        header.addWidget(self.heading)
+        header.addWidget(self.count)
+        header.addStretch()
+        header.addWidget(self.search, 1)
+
+        self.model = TrackModel(self)
+        self.table = QTableView()
+        self.table.setModel(self.model)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setAlternatingRowColors(True)
+        self.table.setShowGrid(False)
+        self.table.setWordWrap(False)
+        self.table.verticalHeader().hide()
+        self.table.verticalHeader().setDefaultSectionSize(30)
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        columns = self.table.horizontalHeader()
+        columns.setHighlightSections(False)
+        columns.setSectionsClickable(True)
+        columns.setSortIndicatorShown(True)
+        columns.setSortIndicatorClearable(True)
+        columns.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        for column, width in enumerate((34, 260, 170, 170, 110, 60, 80, 60)):
+            self.table.setColumnWidth(column, width)
+        for column in (1, 2, 3):
+            columns.setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
+
+        self.groups = QListWidget()
+        self.groups.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.groups.setMovement(QListWidget.Movement.Static)
+
+        welcome = QWidget()
+        self.empty_label = QLabel()
+        self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_button = QPushButton("Añadir una carpeta…")
+        column = QVBoxLayout(welcome)
+        column.addStretch()
+        column.addWidget(self.empty_label)
+        column.addWidget(self.empty_button, alignment=Qt.AlignmentFlag.AlignHCenter)
+        column.addStretch()
+
+        self.lists = QStackedWidget()
+        for page in (self.table, self.groups, welcome):
+            self.lists.addWidget(page)
+        self.browser = QWidget()
+        layout = QVBoxLayout(self.browser)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addLayout(header)
+        layout.addWidget(self.lists)
+
+        self.videos = [VideoWidget(deck.mpv) for deck in self.engine.decks]
+        self.visual = VideoWidget(self.engine.visualizer.mpv)
+        self.cover = CoverWidget()
+        self.cover.show_track(None, None)
+        self.now_playing = QStackedWidget()
+        self.now_playing.addWidget(self.cover)
+        for video in (*self.videos, self.visual):
+            self.now_playing.addWidget(video)
+        self.pages = QStackedWidget()
+        self.pages.addWidget(self.browser)
+        self.pages.addWidget(self.now_playing)
+
+        self.queue_list = QListWidget()
+        self.queue_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.queue_list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.queue_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.queue_panel = QWidget()
+        self.queue_panel.setMinimumWidth(170)
+        self.queue_label = QLabel()
+        layout = QVBoxLayout(self.queue_panel)
+        layout.setContentsMargins(8, 12, 0, 0)
+        layout.addWidget(self.queue_label)
+        layout.addWidget(self.queue_list)
+
+        self.splitter = QSplitter()
+        for widget in (self.sidebar, self.pages, self.queue_panel):
+            self.splitter.addWidget(widget)
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.setStretchFactor(1, 1)
+        self.splitter.setSizes([200, 740, 240])
+
+        central = QWidget()
+        layout = QVBoxLayout(central)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self.splitter, 1)
+        layout.addWidget(self._build_transport())
+        self.setCentralWidget(central)
+
+    @property
+    def video(self) -> VideoWidget:
+        """La superficie del plato que suena."""
+        return self.videos[self.engine.active]
+
+    def _build_transport(self) -> QWidget:
+        self.transport = QWidget()
+        self.elapsed, self.total = QLabel("0:00"), QLabel("0:00")
+        self.seek = ClickSlider()
+        self.seek.setRange(0, 0)
+        self.seek.setAccessibleName("Posición")
+        progress = QHBoxLayout()
+        progress.addWidget(self.elapsed)
+        progress.addWidget(self.seek, 1)
+        progress.addWidget(self.total)
+
+        self.thumb = QLabel()
+        self.thumb.setFixedSize(48, 48)
+        self.thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.info = QLabel()
+        self.info.setTextFormat(Qt.TextFormat.PlainText)
+        self.info.setMinimumWidth(60)
+
+        self.shuffle_button = tool_button("shuffle", "Aleatorio")
+        self.previous_button = tool_button("previous", "Anterior", 24)
+        self.play_button = tool_button("play", "Reproducir", 34)
+        self.stop_button = tool_button("stop", "Detener")
+        self.next_button = tool_button("next", "Siguiente", 24)
+        self.repeat_button = tool_button("repeat", "Repetir: no")
+        self.mute_button = tool_button("volume", "Silenciar")
+        self.volume = ClickSlider()
+        self.volume.setRange(0, 100)
+        self.volume.setFixedWidth(100)
+        self.volume.setAccessibleName("Volumen")
+        self.equalizer_button = tool_button("equalizer", "Ecualizador")
+        self.queue_button = tool_button("queue", "Mostrar la cola")
+        self.mini_button = tool_button("mini", "Modo compacto")
+        self.fullscreen_button = tool_button("fullscreen", "Pantalla completa")
+
+        left, right = QWidget(), QWidget()
+        side = QHBoxLayout(left)
+        side.setContentsMargins(0, 0, 0, 0)
+        side.addWidget(self.thumb)
+        side.addWidget(self.info, 1)
+        side = QHBoxLayout(right)
+        side.setContentsMargins(0, 0, 0, 0)
+        side.addStretch()
+        for widget in (
+            self.mute_button,
+            self.volume,
+            self.equalizer_button,
+            self.queue_button,
+            self.mini_button,
+            self.fullscreen_button,
+        ):
+            side.addWidget(widget)
+        row = QHBoxLayout()
+        row.addWidget(left, 1)
+        for widget in (
+            self.shuffle_button,
+            self.previous_button,
+            self.play_button,
+            self.next_button,
+            self.stop_button,
+            self.repeat_button,
+        ):
+            row.addWidget(widget)
+        row.addWidget(right, 1)
+        layout = QVBoxLayout(self.transport)
+        layout.setContentsMargins(12, 6, 12, 8)
+        layout.addLayout(progress)
+        layout.addLayout(row)
+        return self.transport
+
+    def _action(self, menu: QMenu, text: str, slot, shortcut: str = "", checkable: bool = False) -> QAction:
+        action = QAction(text, self)
+        action.setCheckable(checkable)
+        if shortcut:
+            action.setShortcuts([QKeySequence(key) for key in shortcut.split("; ")])
+        if checkable:
+            action.toggled.connect(slot)
+        else:
+            action.triggered.connect(lambda: slot())
+        menu.addAction(action)
+        # También en la ventana: los atajos deben valer con el menú oculto.
+        self.addAction(action)
+        return action
+
+    def _choices(self, menu: QMenu, options: dict, current, slot) -> dict:
+        group = QActionGroup(self)
+        actions = {}
+        for text, value in options.items():
+            action = menu.addAction(text)
+            action.setCheckable(True)
+            action.setChecked(value == current)
+            action.triggered.connect(lambda _=False, v=value: slot(v))
+            group.addAction(action)
+            actions[value] = action
+        return actions
+
+    def _build_menus(self) -> None:
+        bar = self.menuBar()
+        menu = bar.addMenu("&Archivo")
+        self._action(menu, "Abrir archivos…", self.open_files, "Ctrl+O")
+        self._action(menu, "Abrir carpeta…", self.open_folder, "Ctrl+Shift+O")
+        self._action(menu, "Abrir URL…", self.open_url, "Ctrl+U")
+        menu.addSeparator()
+        self._action(menu, "Carpetas de la biblioteca…", self.edit_folders)
+        self._action(menu, "Actualizar biblioteca", self.start_scan, "F5")
+        menu.addSeparator()
+        self._action(menu, "Nueva lista…", self.new_playlist, "Ctrl+N")
+        self._action(menu, "Importar lista M3U…", self.import_playlist)
+        self._action(menu, "Guardar la cola como lista…", self.save_queue, "Ctrl+S")
+        menu.addSeparator()
+        self._action(menu, "Salir", self.close, "Ctrl+Q")
+
+        menu = bar.addMenu("&Reproducción")
+        self._action(menu, "Reproducir / Pausa", self.player.toggle, "Space; X")
+        self._action(menu, "Detener", self.player.stop, "V")
+        self._action(menu, "Pausar", self.player.pause, "C")
+        self._action(menu, "Anterior", self.player.previous, "Z; Ctrl+Left")
+        self._action(menu, "Siguiente", self.player.next, "B; Ctrl+Right")
+        self._action(menu, "Retroceder 10 s", lambda: self.skip(-10), "Shift+Left")
+        self._action(menu, "Avanzar 10 s", lambda: self.skip(10), "Shift+Right")
+        menu.addSeparator()
+        self._action(menu, "Subir volumen", lambda: self.set_volume(self.volume.value() + 5), "Ctrl+Up")
+        self._action(menu, "Bajar volumen", lambda: self.set_volume(self.volume.value() - 5), "Ctrl+Down")
+        self._action(menu, "Silenciar", self.toggle_mute, "Ctrl+M")
+        menu.addSeparator()
+        speeds = {f"{speed:g}×": speed for speed in SPEEDS}
+        self._choices(menu.addMenu("Velocidad"), speeds, 1.0, self.engine.set_speed)
+        saved = int(self.settings.value("crossfade", 0))
+        self.player.crossfade = saved if saved in CROSSFADES.values() else 0
+        self._choices(menu.addMenu("Fundido entre canciones"), CROSSFADES, self.player.crossfade, self.set_crossfade)
+        self._action(menu, "Repetir tramo A-B", self.cycle_ab_loop, "Ctrl+R")
+        self.sleep_actions = self._choices(menu.addMenu("Apagado automático"), SLEEP, 0, self.set_sleep)
+        self._action(menu, "Ecualizador…", self.show_equalizer, "Ctrl+E")
+
+        menu = bar.addMenu("&Vídeo")
+        self.audio_menu = menu.addMenu("Pista de audio")
+        self.subtitle_menu = menu.addMenu("Subtítulos")
+        self._choices(menu.addMenu("Proporción"), ASPECTS, "-1", self.engine.set_aspect)
+        turns = {"Normal": 0, "90°": 90, "180°": 180, "270°": 270}
+        self._choices(menu.addMenu("Girar"), turns, 0, lambda v: self.engine.set_option("video-rotate", v))
+        self.chapter_menu = menu.addMenu("Capítulos")
+        self.chapter_menu.aboutToShow.connect(self._fill_chapters)
+        menu.addSeparator()
+        self._action(menu, "Imagen, subtítulos y sincronía…", self.show_adjust, "Ctrl+I")
+        self._action(menu, "Desentrelazar", lambda on: self.engine.set_option("deinterlace", on), "D", checkable=True)
+        self._action(menu, "Fotograma anterior", lambda: self.engine.frame_step(True), ",")
+        self._action(menu, "Fotograma siguiente", self.engine.frame_step, ".")
+        self._action(menu, "Capturar imagen", self.take_screenshot, "Ctrl+P")
+        self.audio_menu.aboutToShow.connect(lambda: self._fill_streams("audio"))
+        self.subtitle_menu.aboutToShow.connect(lambda: self._fill_streams("sub"))
+
+        menu = bar.addMenu("Ve&r")
+        self._action(menu, "Biblioteca", self.show_library, "Ctrl+1")
+        self._action(menu, "Reproducción en curso", self.show_now_playing, "Ctrl+2")
+        self._action(menu, "Buscar", self.focus_search, "Ctrl+F")
+        names = {"Ninguna (carátula)": "", **{name: name for name in VISUALIZATIONS}}
+        saved = self.settings.value("visualization", "")
+        self.player.visualization = saved if saved in VISUALIZATIONS else ""
+        self._choices(menu.addMenu("Visualización"), names, self.player.visualization, self.set_visualization)
+        self._choices(menu.addMenu("Tema"), {name: name for name in THEMES}, self._theme, self.set_theme)
+        self._action(menu, "Información del archivo", self.show_details, "Ctrl+J")
+        menu.addSeparator()
+        self.queue_action = self._action(menu, "Cola", self.queue_panel.setVisible, "Ctrl+L", checkable=True)
+        self.queue_action.setChecked(True)
+        self._action(menu, "Modo compacto", self.toggle_mini, "Ctrl+3")
+        self._action(menu, "Pantalla completa", self.toggle_fullscreen, "F11; F")
+        leave = QAction(self)
+        leave.setShortcut(QKeySequence("Esc"))
+        leave.triggered.connect(self.leave_fullscreen)
+        self.addAction(leave)
+
+        menu = bar.addMenu("A&yuda")
+        self._action(menu, "Acerca de Plaython", self.about)
+
+    def _connect(self) -> None:
+        self.sidebar.currentItemChanged.connect(self._on_sidebar)
+        self.sidebar.itemClicked.connect(lambda item, _: self._on_sidebar(item))
+        self.sidebar.customContextMenuRequested.connect(self._sidebar_menu)
+        self.back.clicked.connect(lambda: self.show_view(self.view[0]))
+        self.search.textChanged.connect(self._on_search)
+        self.table.doubleClicked.connect(lambda index: self._play_row(index.row()))
+        self.table.activated.connect(self._on_activated)
+        self.table.clicked.connect(self._on_cell_clicked)
+        self.table.customContextMenuRequested.connect(self._track_menu)
+        self.table.horizontalHeader().sortIndicatorChanged.connect(self.model.sort)
+        self.groups.itemActivated.connect(self._open_group)
+        self.empty_button.clicked.connect(self.add_library_folder)
+        self.queue_list.itemDoubleClicked.connect(lambda item: self.player.jump(self.queue_list.row(item)))
+        self.queue_list.customContextMenuRequested.connect(self._queue_menu)
+        self.queue_list.model().rowsMoved.connect(self._on_queue_moved)
+        for video in (*self.videos, self.visual):
+            video.double_clicked.connect(self.toggle_fullscreen)
+        self.cover.double_clicked.connect(self.toggle_fullscreen)
+
+        self.play_button.clicked.connect(self.player.toggle)
+        self.stop_button.clicked.connect(self.player.stop)
+        self.previous_button.clicked.connect(self.player.previous)
+        self.next_button.clicked.connect(self.player.next)
+        self.shuffle_button.clicked.connect(lambda: self.set_shuffle(not self.player.queue.shuffle))
+        self.repeat_button.clicked.connect(self._cycle_repeat)
+        self.mute_button.clicked.connect(self.toggle_mute)
+        self.volume.valueChanged.connect(self._on_volume)
+        self.equalizer_button.clicked.connect(self.show_equalizer)
+        self.queue_button.clicked.connect(self.queue_action.toggle)
+        self.mini_button.clicked.connect(self.toggle_mini)
+        self.fullscreen_button.clicked.connect(self.toggle_fullscreen)
+        self.seek.sliderReleased.connect(lambda: self.engine.seek(self.seek.value() / 1000))
+        self.seek.sliderMoved.connect(lambda v: self.elapsed.setText(format_time(v / 1000)))
+
+        self.engine.position_changed.connect(self._on_position)
+        self.engine.duration_changed.connect(self._on_duration)
+        self.engine.loaded.connect(self._on_loaded)
+        self.player.track_changed.connect(self._on_track)
+        self.player.state_changed.connect(self._on_state)
+        self.player.queue_changed.connect(self._fill_queue)
+        self.player.slept.connect(lambda: self.sleep_actions[0].setChecked(True))
+        self._sleep_timer.timeout.connect(lambda: self.sleep_actions[0].setChecked(True))
+        self.player.message.connect(lambda text: self.statusBar().showMessage(text, 6000))
+
+        self._hide_timer = QTimer(self, singleShot=True, interval=2500)
+        self._hide_timer.timeout.connect(self._hide_controls)
+        self._cover_timer = QTimer(self, interval=0)
+        self._cover_timer.timeout.connect(self._load_next_cover)
+
+    # Barra lateral y vistas
+
+    def _fill_sidebar(self) -> None:
+        self.sidebar.blockSignals(True)
+        self.sidebar.clear()
+
+        def section(name: str) -> QTreeWidgetItem:
+            item = QTreeWidgetItem(self.sidebar, [name])
+            item.setFlags(Qt.ItemFlag.ItemIsEnabled)
+            item.setForeground(0, QColor(theme["muted"]))
+            item.setExpanded(True)
+            return item
+
+        now = QTreeWidgetItem(self.sidebar, ["Reproducción en curso"])
+        now.setData(0, ROLE, ("now", None))
+        library = section("BIBLIOTECA")
+        playlists = section("LISTAS")
+        entries = [(library, name, (key, None)) for key, name in VIEW_NAMES.items()]
+        entries += [(playlists, p["name"], ("playlist", p["id"])) for p in self.library.playlists()]
+        for parent, name, key in entries:
+            item = QTreeWidgetItem(parent, [name])
+            item.setData(0, ROLE, key)
+            if key == getattr(self, "view", None):
+                self.sidebar.setCurrentItem(item)
+        self.sidebar.blockSignals(False)
+
+    def _on_sidebar(self, item, _previous=None) -> None:
+        key = item.data(0, ROLE) if item else None
+        if not key:
+            return
+        if key[0] == "now":
+            self.show_now_playing()
+        else:
+            self.show_view(*key)
+
+    def show_view(self, name: str, value=None) -> None:
+        """Muestra una vista. En artist, album y genre, value es el grupo abierto."""
+        if (name, value) != self.view:
+            self.search.blockSignals(True)
+            self.search.clear()
+            self.search.blockSignals(False)
+            self.model.set_query("")
+            self.table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        self.view = (name, value)
+        self.pages.setCurrentWidget(self.browser)
+        self._pending_covers = []
+        grouped = name in ("artist", "album", "genre")
+        self.back.setVisible(grouped and value is not None)
+        if grouped and value is None:
+            self.heading.setText(VIEW_NAMES[name])
+            self._fill_groups()
+            return
+        if grouped:
+            tracks, title = self.library.group_tracks(name, value), value or UNKNOWN
+        elif name == "playlist":
+            tracks = self.library.playlist_tracks(value)
+            title = next((p["name"] for p in self.library.playlists() if p["id"] == value), "")
+        else:
+            tracks, title = self.library.view(name), VIEW_NAMES[name]
+        self.heading.setText(title)
+        self.model.set_tracks(tracks)
+        self._show_list(self.table, bool(tracks))
+        self._update_count()
+
+    def refresh_view(self) -> None:
+        page = self.pages.currentWidget()
+        scroll = self.table.verticalScrollBar().value()
+        self.show_view(*self.view)
+        self.table.verticalScrollBar().setValue(scroll)
+        self.pages.setCurrentWidget(page)
+
+    def _show_list(self, widget: QWidget, has_content: bool) -> None:
+        if has_content:
+            self.lists.setCurrentWidget(widget)
+            return
+        has_folders = bool(self.library.folders())
+        texts = {
+            "favorites": "Marca pistas con ♥ y aparecerán aquí.",
+            "most_played": "Aquí verás lo que más escuchas.",
+            "playlist": "Lista vacía. Añade pistas con el botón derecho.",
+        }
+        default = "No hay nada por aquí todavía." if has_folders else "Añade tu carpeta de música o de vídeos."
+        self.empty_label.setText(texts.get(self.view[0], default))
+        self.empty_button.setVisible(self.view[0] not in texts)
+        self.lists.setCurrentIndex(2)
+
+    def _update_count(self) -> None:
+        rows = self.model.rows
+        total = format_time(sum(t["duration"] or 0 for t in rows))
+        self.count.setText(f"{len(rows)} pistas · {total}" if rows else "")
+
+    def _fill_groups(self) -> None:
+        field = self.view[0]
+        albums = field == "album"
+        query = fold(self.search.text())
+        self.groups.clear()
+        self.groups.setViewMode(QListWidget.ViewMode.IconMode if albums else QListWidget.ViewMode.ListMode)
+        self.groups.setMovement(QListWidget.Movement.Static)
+        self.groups.setIconSize(QSize(140, 140) if albums else QSize(36, 36))
+        self.groups.setGridSize(QSize(168, 200) if albums else QSize())
+        self.groups.setWordWrap(albums)
+        self._pending_covers = []
+        rows = self.library.groups(field)
+        for row in rows:
+            name = row["name"] or UNKNOWN
+            if query not in fold(f"{name} {row['artist'] if albums else ''}"):
+                continue
+            text = f"{name}\n{row['artist'] or UNKNOWN}" if albums else f"{name}   ({row['count']})"
+            item = QListWidgetItem(text, self.groups)
+            item.setData(ROLE, row["name"])
+            item.setToolTip(name)
+            if not albums:
+                item.setIcon(QIcon(placeholder_cover(name, 36)))
+            elif row["path"] in self._covers:
+                item.setIcon(self._covers[row["path"]])
+            else:
+                self._pending_covers.append((item, row))
+        if self._pending_covers:
+            self._cover_timer.start()
+        self.count.setText(str(self.groups.count()) if rows else "")
+        self._show_list(self.groups, bool(rows))
+
+    def _load_next_cover(self) -> None:
+        """Una carátula por vuelta del bucle, para no congelar la ventana."""
+        if not self._pending_covers:
+            self._cover_timer.stop()
+            return
+        item, row = self._pending_covers.pop(0)
+        self._covers[row["path"]] = QIcon(cover_pixmap(read_cover(row["path"]), row["name"] or "", 140))
+        item.setIcon(self._covers[row["path"]])
+
+    def _open_group(self, item: QListWidgetItem) -> None:
+        self.show_view(self.view[0], item.data(ROLE))
+
+    def _on_search(self, text: str) -> None:
+        if self.view[0] in ("artist", "album", "genre") and self.view[1] is None:
+            self._fill_groups()
+        else:
+            self.model.set_query(text)
+            self._update_count()
+
+    def focus_search(self) -> None:
+        self.show_library()
+        self.search.setFocus()
+        self.search.selectAll()
+
+    def show_library(self) -> None:
+        self.pages.setCurrentWidget(self.browser)
+
+    def show_now_playing(self) -> None:
+        self.pages.setCurrentWidget(self.now_playing)
+
+    # Pistas
+
+    def _selected(self) -> list[dict]:
+        rows = sorted({index.row() for index in self.table.selectionModel().selectedRows()})
+        return [self.model.rows[row] for row in rows]
+
+    def _play_row(self, row: int) -> None:
+        self.player.play_tracks(self.model.rows, row)
+
+    def _on_activated(self, index) -> None:
+        # El doble clic ya llega por doubleClicked; aquí solo interesa la tecla Intro.
+        if not QApplication.mouseButtons() and self.table.hasFocus() and self._enter_pressed:
+            self._enter_pressed = False
+            self._play_row(index.row())
+
+    _enter_pressed = False
+
+    def _on_cell_clicked(self, index) -> None:
+        if index.column() == 0:
+            self.set_favorite([self.model.rows[index.row()]])
+
+    def set_favorite(self, tracks: list[dict]) -> None:
+        favorite = not all(track["favorite"] for track in tracks)
+        for track in tracks:
+            self.library.set_favorite(track["path"], favorite)
+            track["favorite"] = int(favorite)
+        if self.view[0] == "favorites":
+            self.refresh_view()
+        self.model.repaint_all()
+
+    def _track_menu(self, position) -> None:
+        tracks = self._selected()
+        if not tracks:
+            return
+        menu = QMenu(self)
+        menu.addAction("Reproducir", lambda: self.player.play_tracks(tracks))
+        menu.addAction("Reproducir a continuación", lambda: self.player.enqueue(tracks, True))
+        menu.addAction("Añadir a la cola", lambda: self.player.enqueue(tracks))
+        self._playlist_submenu(menu, tracks)
+        menu.addSeparator()
+        text = "Quitar de favoritos" if all(t["favorite"] for t in tracks) else "Añadir a favoritos"
+        menu.addAction(text, lambda: self.set_favorite(tracks))
+        menu.addAction("Editar información…", lambda: self.edit_tags(tracks))
+        if self.view[0] == "playlist":
+            menu.addSeparator()
+            menu.addAction("Quitar de la lista", lambda: self._remove_from_playlist(tracks))
+        menu.exec(self.table.viewport().mapToGlobal(position))
+
+    def _playlist_submenu(self, menu: QMenu, tracks: list[dict]) -> None:
+        paths = [track["path"] for track in tracks]
+        submenu = menu.addMenu("Añadir a una lista")
+        submenu.addAction("Nueva lista…", lambda: self.new_playlist(paths))
+        submenu.addSeparator()
+        for playlist in self.library.playlists():
+            submenu.addAction(
+                playlist["name"],
+                lambda key=playlist["id"]: self._add_to_playlist(key, paths),
+            )
+
+    def edit_tags(self, tracks: list[dict]) -> None:
+        paths = [track["path"] for track in tracks if not is_url(track["path"])]
+        if not paths:
+            return
+        try:
+            dialog = TagDialog(paths, self)
+        except Exception as error:  # archivo borrado, dañado o sin etiquetas
+            QMessageBox.warning(self, "No se puede editar", str(error))
+            return
+        dialog.exec()
+        for path in dialog.saved:
+            fresh = self.library.refresh(path)
+            for track in self.player.queue.items:
+                if track["path"] == path:
+                    track.update(fresh)
+        if dialog.saved:
+            self.refresh_view()
+            self._fill_queue()
+            self._show_info(self.player.current)
+
+    # Listas
+
+    def new_playlist(self, paths: list[str] | None = None) -> None:
+        name, accepted = QInputDialog.getText(self, "Nueva lista", "Nombre:")
+        if accepted and name.strip():
+            playlist = self.library.create_playlist(name.strip())
+            self.library.set_playlist(playlist, paths or [])
+            self._fill_sidebar()
+
+    def _add_to_playlist(self, playlist: int, paths: list[str]) -> None:
+        self.library.add_to_playlist(playlist, paths)
+        if self.view == ("playlist", playlist):
+            self.refresh_view()
+
+    def _remove_from_playlist(self, tracks: list[dict]) -> None:
+        gone = {id(track) for track in tracks}
+        kept = [track["path"] for track in self.model._all if id(track) not in gone]
+        self.library.set_playlist(self.view[1], kept)
+        self.refresh_view()
+
+    def save_queue(self) -> None:
+        if self.player.queue.items:
+            self.new_playlist([track["path"] for track in self.player.queue.items])
+
+    def import_playlist(self) -> None:
+        filename, _ = QFileDialog.getOpenFileName(self, "Importar lista", "", "Listas M3U (*.m3u *.m3u8)")
+        if filename:
+            playlist = self.library.create_playlist(Path(filename).stem)
+            self.library.set_playlist(playlist, read_m3u(filename))
+            self._fill_sidebar()
+
+    def _sidebar_menu(self, position) -> None:
+        item = self.sidebar.itemAt(position)
+        key = item.data(0, ROLE) if item else None
+        menu = QMenu(self)
+        if key and key[0] == "playlist":
+            playlist, name = key[1], item.text(0)
+            menu.addAction("Reproducir", lambda: self.player.play_tracks(self.library.playlist_tracks(playlist)))
+            menu.addAction("Cambiar nombre…", lambda: self._rename_playlist(playlist, name))
+            menu.addAction("Exportar a M3U…", lambda: self._export_playlist(playlist, name))
+            menu.addAction("Eliminar lista", lambda: self._delete_playlist(playlist, name))
+        else:
+            menu.addAction("Nueva lista…", lambda: self.new_playlist())
+        menu.exec(self.sidebar.viewport().mapToGlobal(position))
+
+    def _rename_playlist(self, playlist: int, name: str) -> None:
+        new, accepted = QInputDialog.getText(self, "Cambiar nombre", "Nombre:", text=name)
+        if accepted and new.strip():
+            if not self.library.rename_playlist(playlist, new.strip()):
+                QMessageBox.warning(self, "Nombre repetido", "Ya existe una lista con ese nombre.")
+            self._fill_sidebar()
+            self.refresh_view()
+
+    def _export_playlist(self, playlist: int, name: str) -> None:
+        filename, _ = QFileDialog.getSaveFileName(self, "Exportar lista", f"{name}.m3u8", "Listas M3U (*.m3u8)")
+        if filename:
+            try:
+                write_m3u(filename, self.library.playlist_tracks(playlist))
+            except OSError as error:
+                QMessageBox.warning(self, "No se pudo exportar", str(error))
+
+    def _delete_playlist(self, playlist: int, name: str) -> None:
+        question = f"¿Eliminar la lista «{name}»? Los archivos no se borran."
+        if QMessageBox.question(self, "Eliminar lista", question) == QMessageBox.StandardButton.Yes:
+            self.library.delete_playlist(playlist)
+            if self.view == ("playlist", playlist):
+                self.show_view("songs")
+            self._fill_sidebar()
+
+    # Cola
+
+    def _fill_queue(self) -> None:
+        items = self.player.queue.items
+        self.queue_list.clear()
+        for track in items:
+            name = f"{track['artist']} – {track['title']}" if track["artist"] else track["title"]
+            self.queue_list.addItem(name)
+        self.queue_label.setText(f"Cola ({len(items)})")
+        self._mark_queue()
+
+    def _mark_queue(self) -> None:
+        for row in range(self.queue_list.count()):
+            item = self.queue_list.item(row)
+            current = row == self.player.queue.index
+            item.setIcon(icon("play", True) if current else QIcon())
+            if current:
+                self.queue_list.scrollToItem(item)
+
+    def _on_queue_moved(self, _parent, start: int, end: int, _target, row: int) -> None:
+        if start == end:
+            self.player.move(start, row - 1 if row > start else row)
+        # Después de soltar: Qt aún está moviendo filas.
+        QTimer.singleShot(0, self._fill_queue)
+
+    def _queue_menu(self, position) -> None:
+        rows = sorted({index.row() for index in self.queue_list.selectedIndexes()})
+        menu = QMenu(self)
+        if rows:
+            tracks = [self.player.queue.items[row] for row in rows]
+            menu.addAction("Reproducir", lambda: self.player.jump(rows[0]))
+            menu.addAction("Quitar de la cola", lambda: self.player.remove(rows))
+            self._playlist_submenu(menu, tracks)
+            menu.addSeparator()
+        menu.addAction("Guardar como lista…", self.save_queue)
+        menu.addAction("Vaciar la cola", self.player.clear)
+        menu.exec(self.queue_list.viewport().mapToGlobal(position))
+
+    # Abrir archivos
+
+    def open_files(self) -> None:
+        patterns = " ".join(f"*{ext}" for ext in sorted(MEDIA_EXTS | PLAYLIST_EXTS))
+        files, _ = QFileDialog.getOpenFileNames(
+            self, "Abrir archivos", "", f"Multimedia ({patterns});;Todos los archivos (*)"
+        )
+        self.open_paths(files)
+
+    def open_folder(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "Abrir carpeta")
+        if folder:
+            self.open_paths([folder])
+
+    def open_url(self) -> None:
+        url, accepted = QInputDialog.getText(self, "Abrir URL", "Dirección (radio, vídeo o archivo):")
+        if accepted and is_url(url.strip()):
+            self.open_paths([url.strip()])
+        elif accepted and url.strip():
+            QMessageBox.warning(self, "Dirección no válida", "Escribe la dirección completa, con http:// o https://")
+
+    def open_paths(self, arguments: list[str], enqueue: bool = False) -> None:
+        paths = []
+        for argument in arguments:
+            path = to_path(argument)
+            suffix = Path(path).suffix.lower()
+            if not is_url(path) and os.path.isdir(path):
+                paths += find_media(path)
+            elif not is_url(path) and suffix in PLAYLIST_EXTS and os.path.isfile(path):
+                paths += read_m3u(path)
+            elif suffix in SUBTITLE_EXTS and self.player.active:
+                self.engine.add_subtitle(path)
+            else:
+                paths.append(path)
+        tracks = [self.library.track(path) for path in paths]
+        if enqueue:
+            self.player.enqueue(tracks)
+        else:
+            self.player.play_tracks(tracks)
+
+    def dragEnterEvent(self, event) -> None:
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+
+    def dropEvent(self, event) -> None:
+        self.open_paths(
+            [
+                url.toString(url.ComponentFormattingOption.FullyDecoded) if not url.isLocalFile() else url.toLocalFile()
+                for url in event.mimeData().urls()
+            ]
+        )
+
+    # Biblioteca
+
+    def add_library_folder(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "Añadir carpeta a la biblioteca")
+        if folder:
+            self.library.add_folder(folder)
+            self.start_scan()
+
+    def edit_folders(self) -> None:
+        dialog = FoldersDialog(self.library, self)
+        dialog.exec()
+        if dialog.changed:
+            self.start_scan()
+
+    def start_scan(self) -> None:
+        if self._scan:
+            self._scan_again = True
+            return
+        self._scan = ScanThread(self.library.filename, self)
+        self._scan.progress.connect(
+            lambda done, total: self.statusBar().showMessage(f"Analizando la biblioteca: {done} de {total}")
+        )
+        self._scan.done.connect(
+            lambda changes: self.statusBar().showMessage(f"Biblioteca al día ({changes} cambios)", 4000)
+        )
+        self._scan.finished.connect(self._on_scan_finished)
+        self._scan.start()
+
+    def _on_scan_finished(self) -> None:
+        self._scan.deleteLater()
+        self._scan = None
+        self._covers.clear()
+        self.refresh_view()
+        if self._scan_again:
+            self._scan_again = False
+            self.start_scan()
+
+    # Estado de la reproducción
+
+    def _on_track(self, track: dict | None) -> None:
+        self._show_info(track)
+        self.model.set_playing(track["path"] if track else "")
+        self._mark_queue()
+        self.seek.setRange(0, int((track["duration"] if track else 0) * 1000))
+        self.seek.setValue(0)
+        self.elapsed.setText("0:00")
+        self.total.setText(format_time(track["duration"] if track else 0))
+        self._show_surface()
+        if track and track["kind"] == "video" and self.player.active:
+            self.show_now_playing()
+
+    def _show_info(self, track: dict | None) -> None:
+        cover = read_cover(track["path"]) if track else None
+        self.cover.show_track(track, cover)
+        if not track:
+            self.info.clear()
+            self.thumb.clear()
+            self.setWindowTitle("Plaython")
+            return
+        self.info.setText("\n".join(part for part in (track["title"], track["artist"]) if part))
+        self.info.setToolTip(track["title"])
+        self.thumb.setPixmap(cover_pixmap(cover, track["album"] or track["title"], 48))
+        self.setWindowTitle(f"{track['title']} – Plaython")
+
+    def _show_surface(self, has_video: bool = False) -> None:
+        """Vídeo o visualización si los hay; si no, la carátula."""
+        track = self.player.current
+        surface = self.cover
+        if self.player.active and track and (has_video or track["kind"] == "video"):
+            surface = self.video
+        elif self.player.visualizing:
+            surface = self.visual
+        # mpv exige que la superficie exista antes de abrir un archivo con imagen.
+        self.video.prepare()
+        if surface is self.visual:
+            self.visual.prepare()
+        self.now_playing.setCurrentWidget(surface)
+
+    def _on_loaded(self) -> None:
+        track = self.player.current
+        if track and is_url(track["path"]):
+            streams = self.engine.streams("video")
+            self._show_surface(any(not stream.get("albumart") for stream in streams))
+
+    def _on_state(self) -> None:
+        playing = self.player.playing
+        self.play_button.setIcon(icon("pause" if playing else "play"))
+        self.play_button.setToolTip("Pausa" if playing else "Reproducir")
+        if not self.player.active:
+            self.seek.setValue(0)
+            self.elapsed.setText("0:00")
+            self._show_surface()
+
+    def _on_position(self, position: float) -> None:
+        if self.player.active and not self.seek.isSliderDown():
+            self.seek.setValue(int(position * 1000))
+            self.elapsed.setText(format_time(position))
+
+    def _on_duration(self, duration: float) -> None:
+        if self.player.active:
+            self.seek.setRange(0, int(duration * 1000))
+            self.total.setText(format_time(duration))
+
+    def skip(self, seconds: int) -> None:
+        self.engine.seek(self.engine.position + seconds)
+
+    def set_volume(self, value: int) -> None:
+        self.volume.setValue(value)
+
+    def _on_volume(self, value: int) -> None:
+        self.engine.set_volume(value)
+        if self._muted:
+            self.toggle_mute()
+
+    def toggle_mute(self) -> None:
+        self._muted = not self._muted
+        self.engine.set_muted(self._muted)
+        self.mute_button.setIcon(icon("muted" if self._muted else "volume"))
+
+    def set_shuffle(self, enabled: bool) -> None:
+        self.player.set_shuffle(enabled)
+        self.set_shuffle_icon()
+
+    def set_shuffle_icon(self) -> None:
+        self.shuffle_button.setIcon(icon("shuffle", self.player.queue.shuffle))
+
+    def _cycle_repeat(self) -> None:
+        order = (REPEAT_OFF, REPEAT_ALL, REPEAT_ONE)
+        self.set_repeat(order[(order.index(self.player.queue.repeat) + 1) % 3])
+
+    def set_repeat(self, mode: str) -> None:
+        self.player.set_repeat(mode)
+        self.repeat_button.setIcon(
+            {
+                REPEAT_OFF: icon("repeat"),
+                REPEAT_ALL: icon("repeat", True),
+                REPEAT_ONE: icon("one", True),
+            }[mode]
+        )
+        names = {REPEAT_OFF: "no", REPEAT_ALL: "toda la cola", REPEAT_ONE: "esta pista"}
+        self.repeat_button.setToolTip(f"Repetir: {names[mode]}")
+
+    def set_visualization(self, name: str) -> None:
+        self.settings.setValue("visualization", name)
+        self.visual.prepare()
+        self.player.set_visualization(name)
+        self._show_surface()
+
+    def set_theme(self, name: str) -> None:
+        self._theme = name
+        self.settings.setValue("theme", name)
+        QApplication.instance().setStyleSheet(stylesheet(name))
+        for button in self.transport.findChildren(QToolButton) + [self.back]:
+            button.setIcon(icon(button.property("icon_name")))
+        self.mute_button.setIcon(icon("muted" if self._muted else "volume"))
+        self.set_shuffle_icon()
+        self.set_repeat(self.player.queue.repeat)
+        self._fill_sidebar()
+        self._on_state()
+        self._mark_queue()
+        self.cover.update()
+
+    def set_crossfade(self, seconds: int) -> None:
+        self.player.crossfade = seconds
+        self.settings.setValue("crossfade", seconds)
+
+    def cycle_ab_loop(self) -> None:
+        if self.player.active:
+            self.statusBar().showMessage(self.engine.cycle_ab_loop(), 4000)
+
+    def set_sleep(self, minutes: int) -> None:
+        """0 lo desactiva y -1 para al acabar la pista actual."""
+        self.player.set_stop_after_current(minutes < 0)
+        if minutes > 0:
+            self._sleep_timer.start(minutes * 60_000)
+        else:
+            self._sleep_timer.stop()
+
+    def show_details(self) -> None:
+        if self.player.active:
+            rows = "".join(
+                f"<tr><td><b>{label}</b>&nbsp;&nbsp;</td><td>{html.escape(value)}</td></tr>"
+                for label, value in self.engine.details().items()
+            )
+            path = html.escape(self.player.current["path"])
+            QMessageBox.information(self, "Información del archivo", f"{path}<br><br><table>{rows}</table>")
+
+    def show_adjust(self) -> None:
+        if not self._adjust:
+            self._adjust = AdjustDialog(self)
+            self._adjust.changed.connect(self.engine.set_option)
+        self._adjust.show()
+        self._adjust.raise_()
+
+    def show_equalizer(self) -> None:
+        if not self._equalizer:
+            self._equalizer = EqualizerDialog(self._gains, self)
+            self._equalizer.changed.connect(self._on_equalizer)
+        self._equalizer.show()
+        self._equalizer.raise_()
+
+    def _on_equalizer(self, gains: list[int]) -> None:
+        self._gains = gains
+        self.engine.set_equalizer(gains)
+        self.settings.setValue("equalizer", json.dumps(gains))
+
+    # Vídeo
+
+    def _fill_streams(self, kind: str) -> None:
+        menu = self.audio_menu if kind == "audio" else self.subtitle_menu
+        menu.clear()
+        streams = self.engine.streams(kind)
+        for stream in streams:
+            parts = (stream.get("title"), stream.get("lang"), stream.get("codec"))
+            action = menu.addAction(f"{stream['id']}. " + " · ".join(part for part in parts if part))
+            action.setCheckable(True)
+            action.setChecked(bool(stream.get("selected")))
+            action.triggered.connect(lambda _=False, key=stream["id"]: self.engine.select_stream(kind, key))
+        if kind == "sub":
+            action = menu.addAction("Sin subtítulos", lambda: self.engine.select_stream("sub", None))
+            action.setCheckable(True)
+            action.setChecked(not any(stream.get("selected") for stream in streams))
+            menu.addSeparator()
+            menu.addAction("Cargar archivo…", self.load_subtitle).setEnabled(self.player.active)
+        elif not streams:
+            menu.addAction("Ninguna").setEnabled(False)
+
+    def _fill_chapters(self) -> None:
+        self.chapter_menu.clear()
+        chapters = self.engine.chapters()
+        for index, chapter in enumerate(chapters):
+            title = chapter.get("title") or f"Capítulo {index + 1}"
+            self.chapter_menu.addAction(
+                f"{format_time(chapter['time'])}  {title}", lambda key=index: self.engine.set_chapter(key)
+            )
+        if not chapters:
+            self.chapter_menu.addAction("Ninguno").setEnabled(False)
+
+    def load_subtitle(self) -> None:
+        patterns = " ".join(f"*{ext}" for ext in sorted(SUBTITLE_EXTS))
+        filename, _ = QFileDialog.getOpenFileName(self, "Cargar subtítulos", "", f"Subtítulos ({patterns})")
+        if filename:
+            self.engine.add_subtitle(filename)
+
+    def take_screenshot(self) -> None:
+        folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.PicturesLocation)
+        path = Path(folder) / f"plaython-{datetime.now():%Y%m%d-%H%M%S}.png"
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self.engine.screenshot(str(path))
+            self.statusBar().showMessage(f"Captura guardada en {path}", 6000)
+        except Exception:  # mpv lanza SystemError si no hay imagen que capturar
+            self.statusBar().showMessage("No hay ninguna imagen que capturar", 4000)
+
+    # Modos de ventana
+
+    def toggle_fullscreen(self) -> None:
+        if self.isFullScreen():
+            self.leave_fullscreen()
+            return
+        if self._mini:
+            self.toggle_mini()
+        self._was_maximized = self.isMaximized()
+        self.show_now_playing()
+        for widget in (self.menuBar(), self.statusBar(), self.sidebar, self.queue_panel):
+            widget.hide()
+        self.showFullScreen()
+        self._hide_timer.start()
+
+    def leave_fullscreen(self) -> None:
+        if not self.isFullScreen():
+            return
+        self._hide_timer.stop()
+        self.unsetCursor()
+        for widget in (self.menuBar(), self.statusBar(), self.sidebar, self.transport):
+            widget.show()
+        self.queue_panel.setVisible(self.queue_action.isChecked())
+        self.showMaximized() if self._was_maximized else self.showNormal()
+
+    def _hide_controls(self) -> None:
+        if self.isFullScreen() and not self.transport.underMouse():
+            self.transport.hide()
+            self.setCursor(Qt.CursorShape.BlankCursor)
+
+    def toggle_mini(self) -> None:
+        self.leave_fullscreen()
+        self._mini = not self._mini
+        if self._mini:
+            self._normal_geometry = self.saveGeometry()
+            self.showNormal()
+        for widget in (self.menuBar(), self.statusBar(), self.splitter):
+            widget.setVisible(not self._mini)
+        if self._mini:
+            height = self.transport.sizeHint().height()
+            self.setFixedHeight(height)
+            self.resize(720, height)
+        else:
+            self.setMinimumHeight(0)
+            self.setMaximumHeight(16777215)
+            self.restoreGeometry(self._normal_geometry)
+
+    def bring_to_front(self) -> None:
+        if self.isMinimized():
+            self.showNormal()
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+    def eventFilter(self, watched, event) -> bool:
+        if event.type() == QEvent.Type.MouseMove and self.isFullScreen():
+            self.transport.show()
+            self.unsetCursor()
+            self._hide_timer.start()
+        elif event.type() == QEvent.Type.KeyPress and watched is self.table:
+            self._enter_pressed = event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+        return super().eventFilter(watched, event)
+
+    def about(self) -> None:
+        QMessageBox.about(
+            self,
+            "Acerca de Plaython",
+            f"<b>Plaython {__version__}</b><br>Reproductor de música y vídeo de código abierto."
+            "<br><br>© 2026 george0884<br>Licencia GPL-3.0",
+        )
+
+    # Sesión
+
+    def _restore(self) -> None:
+        settings = self.settings
+        if geometry := settings.value("geometry"):
+            self.restoreGeometry(geometry)
+        if sizes := settings.value("splitter"):
+            self.splitter.restoreState(sizes)
+        self.volume.setValue(int(settings.value("volume", 70)))
+        self._on_volume(self.volume.value())
+        self.engine.set_equalizer(self._gains)
+        self.set_repeat(settings.value("repeat", REPEAT_OFF))
+        self._fill_queue()
+        self.show_view("songs")
+        self._fill_sidebar()
+
+    def restore_session(self) -> None:
+        session = json.loads(self.settings.value("session", "{}"))
+        if session.get("paths"):
+            tracks = [self.library.track(path) for path in session["paths"]]
+            self.player.restore(tracks, session["index"], session["position"])
+            self.show_library()
+        self.set_shuffle(self.settings.value("shuffle", "false") in (True, "true"))
+
+    def _save(self) -> None:
+        settings, queue = self.settings, self.player.queue
+        if self.isFullScreen():
+            self.leave_fullscreen()
+        settings.setValue("geometry", self._normal_geometry if self._mini else self.saveGeometry())
+        settings.setValue("splitter", self.splitter.saveState())
+        settings.setValue("volume", self.volume.value())
+        settings.setValue("repeat", queue.repeat)
+        settings.setValue("shuffle", queue.shuffle)
+        session = {
+            "paths": [track["path"] for track in queue.items],
+            "index": queue.index,
+            "position": self.engine.position,
+        }
+        settings.setValue("session", json.dumps(session))
+        settings.sync()
+
+    def closeEvent(self, event) -> None:
+        if self.engine.closed:
+            return
+        QApplication.instance().removeEventFilter(self)
+        self._save()
+        self._cover_timer.stop()
+        if self._scan:
+            self._scan.finished.disconnect()
+            self._scan.requestInterruption()
+            self._scan.wait()
+        self.desktop.inhibit(False)
+        for video in (*self.videos, self.visual):
+            video.release()
+        self.engine.close()
+        self.library.close()
+        super().closeEvent(event)
