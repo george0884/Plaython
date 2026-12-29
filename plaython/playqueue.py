@@ -89,6 +89,22 @@ class PlayQueue:
         self.index = self._order[at]
         return self.current
 
+    def peek(self) -> dict | None:
+        """La pista que daría next(auto=True), sin avanzar.
+
+        None también si al dar la vuelta se va a barajar de nuevo: aún no se sabe cuál toca.
+        """
+        if self.repeat == REPEAT_ONE:
+            return self.current
+        if self.index not in self._order:
+            return None
+        at = self._order.index(self.index) + 1
+        if at >= len(self._order):
+            if self.repeat == REPEAT_OFF or self.shuffle:
+                return None
+            at = 0
+        return self.items[self._order[at]]
+
     def previous(self) -> dict | None:
         if not self.items:
             return None

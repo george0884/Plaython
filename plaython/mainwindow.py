@@ -79,6 +79,7 @@ VIEW_NAMES = {
     "recent": "Añadidas recientemente",
 }
 UNKNOWN = "(Desconocido)"
+CROSSFADES = {"No (sin pausas)": 0, **{f"{seconds} segundos": seconds for seconds in (2, 4, 6, 8, 12)}}
 SLEEP = {"No": 0, "Al acabar la pista": -1, "15 minutos": 15, "30 minutos": 30, "1 hora": 60, "2 horas": 120}
 
 
@@ -204,12 +205,14 @@ class MainWindow(QMainWindow):
         layout.addLayout(header)
         layout.addWidget(self.lists)
 
-        self.video = VideoWidget(self.engine.mpv)
+        self.videos = [VideoWidget(deck.mpv) for deck in self.engine.decks]
+        self.visual = VideoWidget(self.engine.visualizer.mpv)
         self.cover = CoverWidget()
         self.cover.show_track(None, None)
         self.now_playing = QStackedWidget()
         self.now_playing.addWidget(self.cover)
-        self.now_playing.addWidget(self.video)
+        for video in (*self.videos, self.visual):
+            self.now_playing.addWidget(video)
         self.pages = QStackedWidget()
         self.pages.addWidget(self.browser)
         self.pages.addWidget(self.now_playing)
@@ -240,6 +243,11 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.splitter, 1)
         layout.addWidget(self._build_transport())
         self.setCentralWidget(central)
+
+    @property
+    def video(self) -> VideoWidget:
+        """La superficie del plato que suena."""
+        return self.videos[self.engine.active]
 
     def _build_transport(self) -> QWidget:
         self.transport = QWidget()
@@ -367,6 +375,9 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         speeds = {f"{speed:g}×": speed for speed in SPEEDS}
         self._choices(menu.addMenu("Velocidad"), speeds, 1.0, self.engine.set_speed)
+        saved = int(self.settings.value("crossfade", 0))
+        self.player.crossfade = saved if saved in CROSSFADES.values() else 0
+        self._choices(menu.addMenu("Fundido entre canciones"), CROSSFADES, self.player.crossfade, self.set_crossfade)
         self._action(menu, "Repetir tramo A-B", self.cycle_ab_loop, "Ctrl+R")
         self.sleep_actions = self._choices(menu.addMenu("Apagado automático"), SLEEP, 0, self.set_sleep)
         self._action(menu, "Ecualizador…", self.show_equalizer, "Ctrl+E")
@@ -427,7 +438,8 @@ class MainWindow(QMainWindow):
         self.queue_list.itemDoubleClicked.connect(lambda item: self.player.jump(self.queue_list.row(item)))
         self.queue_list.customContextMenuRequested.connect(self._queue_menu)
         self.queue_list.model().rowsMoved.connect(self._on_queue_moved)
-        self.video.double_clicked.connect(self.toggle_fullscreen)
+        for video in (*self.videos, self.visual):
+            video.double_clicked.connect(self.toggle_fullscreen)
         self.cover.double_clicked.connect(self.toggle_fullscreen)
 
         self.play_button.clicked.connect(self.player.toggle)
@@ -781,7 +793,7 @@ class MainWindow(QMainWindow):
 
     def _on_queue_moved(self, _parent, start: int, end: int, _target, row: int) -> None:
         if start == end:
-            self.player.queue.move(start, row - 1 if row > start else row)
+            self.player.move(start, row - 1 if row > start else row)
         # Después de soltar: Qt aún está moviendo filas.
         QTimer.singleShot(0, self._fill_queue)
 
@@ -917,13 +929,16 @@ class MainWindow(QMainWindow):
     def _show_surface(self, has_video: bool = False) -> None:
         """Vídeo o visualización si los hay; si no, la carátula."""
         track = self.player.current
-        moving = bool(
-            self.player.active
-            and track
-            and (has_video or track["kind"] == "video" or (self.player.visualization and not is_url(track["path"])))
-        )
+        surface = self.cover
+        if self.player.active and track and (has_video or track["kind"] == "video"):
+            surface = self.video
+        elif self.player.visualizing:
+            surface = self.visual
+        # mpv exige que la superficie exista antes de abrir un archivo con imagen.
         self.video.prepare()
-        self.now_playing.setCurrentWidget(self.video if moving else self.cover)
+        if surface is self.visual:
+            self.visual.prepare()
+        self.now_playing.setCurrentWidget(surface)
 
     def _on_loaded(self) -> None:
         track = self.player.current
@@ -967,7 +982,7 @@ class MainWindow(QMainWindow):
         self.mute_button.setIcon(icon("muted" if self._muted else "volume"))
 
     def set_shuffle(self, enabled: bool) -> None:
-        self.player.queue.set_shuffle(enabled)
+        self.player.set_shuffle(enabled)
         self.set_shuffle_icon()
 
     def set_shuffle_icon(self) -> None:
@@ -978,7 +993,7 @@ class MainWindow(QMainWindow):
         self.set_repeat(order[(order.index(self.player.queue.repeat) + 1) % 3])
 
     def set_repeat(self, mode: str) -> None:
-        self.player.queue.repeat = mode
+        self.player.set_repeat(mode)
         self.repeat_button.setIcon(
             {
                 REPEAT_OFF: icon("repeat"),
@@ -991,7 +1006,7 @@ class MainWindow(QMainWindow):
 
     def set_visualization(self, name: str) -> None:
         self.settings.setValue("visualization", name)
-        self.video.prepare()
+        self.visual.prepare()
         self.player.set_visualization(name)
         self._show_surface()
 
@@ -1009,13 +1024,17 @@ class MainWindow(QMainWindow):
         self._mark_queue()
         self.cover.update()
 
+    def set_crossfade(self, seconds: int) -> None:
+        self.player.crossfade = seconds
+        self.settings.setValue("crossfade", seconds)
+
     def cycle_ab_loop(self) -> None:
         if self.player.active:
             self.statusBar().showMessage(self.engine.cycle_ab_loop(), 4000)
 
     def set_sleep(self, minutes: int) -> None:
         """0 lo desactiva y -1 para al acabar la pista actual."""
-        self.player.stop_after_current = minutes < 0
+        self.player.set_stop_after_current(minutes < 0)
         if minutes > 0:
             self._sleep_timer.start(minutes * 60_000)
         else:
@@ -1220,7 +1239,8 @@ class MainWindow(QMainWindow):
             self._scan.requestInterruption()
             self._scan.wait()
         self.desktop.inhibit(False)
-        self.video.release()
+        for video in (*self.videos, self.visual):
+            video.release()
         self.engine.close()
         self.library.close()
         super().closeEvent(event)

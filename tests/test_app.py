@@ -130,8 +130,8 @@ def test_every_visualization_draws(make_window, music):
     window.open_paths(music[:1])
     for name in VISUALIZATIONS:
         window.set_visualization(name)
-        wait_for(lambda: window.engine.mpv.vo_configured and window.engine.position > 0)
-        assert window.now_playing.currentWidget() is window.video
+        wait_for(lambda: window.engine.visualizer.mpv.vo_configured and window.engine.position > 0)
+        assert window.now_playing.currentWidget() is window.visual
     window.set_visualization("")
     assert window.now_playing.currentWidget() is window.cover
     wait_for(lambda: window.player.playing and window.engine.position > 0)
@@ -210,3 +210,87 @@ def test_queue_reorder_by_dragging(make_window, music):
     assert [t["title"] for t in window.player.queue.items] == ["b", "c", "a"]
     assert window.queue_list.item(2).text() == "a"
     assert window.player.queue.index == 2
+
+
+def test_gapless_reuses_the_open_player(make_window, music, monkeypatch):
+    window = make_window()
+    loads = []
+    original = window.engine.load
+    monkeypatch.setattr(window.engine, "load", lambda path, *a, **k: (loads.append(path), original(path, *a, **k)))
+    heard = []
+    window.player.track_changed.connect(lambda t: heard.append(t["title"]))
+    window.open_paths(music)
+    wait_for(lambda: not window.player.active)
+    assert heard == ["a", "b", "c"]
+    assert loads == music[:1]  # las otras dos las enlazó mpv sin volver a abrir
+
+
+def test_queue_changes_replace_the_preloaded_track(make_window, music):
+    window = make_window()
+    window.open_paths(music)
+    wait_for(lambda: window.engine._queued == music[1])
+    window.player.move(2, 1)
+    assert window.engine._queued == music[2]
+    window.player.set_stop_after_current(True)
+    assert window.engine._queued is None
+    window.player.set_stop_after_current(False)
+    wait_for(lambda: window.player.current["title"] == "c" and window.engine.path == music[2])
+
+
+def test_crossfade_overlaps_both_tracks(make_window, tmp_path):
+    long = [make_wav(tmp_path / "m" / f"{name}.wav", seconds=6) for name in "ab"]
+    window = make_window()
+    window.set_volume(80)
+    window.set_crossfade(2)
+    window.open_paths(long)
+    wait_for(lambda: window.engine.position > 0)
+    window.engine.seek(3.5)
+    wait_for(lambda: window.player.current["title"] == "b" and window.engine.position > 0.8)
+    old, new = window.engine.decks[0].mpv, window.engine.decks[1].mpv
+    assert window.engine.fading and window.engine.active == 1
+    assert old.path == long[0] and old.time_pos > 4 and new.path == long[1]
+    assert 0 < old.volume < 80 and 0 < new.volume < 80
+    window.player.pause()
+    pause(100)
+    frozen = window.engine._fade_done
+    pause(300)
+    assert old.pause and window.engine._fade_done == frozen
+    window.player.toggle()
+    wait_for(lambda: not window.engine.fading)
+    assert new.volume == 80 and old.path is None
+    assert window.player.playing and window.player.current["title"] == "b"
+
+
+def test_stopping_or_jumping_cancels_the_crossfade(make_window, tmp_path):
+    long = [make_wav(tmp_path / "m" / f"{name}.wav", seconds=6) for name in "abc"]
+    window = make_window()
+    window.set_crossfade(2)
+    window.set_visualization("Barras")
+    window.open_paths(long)
+    wait_for(lambda: window.engine.position > 0)
+    window.engine.seek(4.2)
+    wait_for(lambda: window.engine.fading)
+    assert window.now_playing.currentWidget() is window.visual
+    window.player.jump(2)
+    assert not window.engine.fading
+    wait_for(lambda: window.engine.position > 0 and window.engine.path == long[2])
+    assert window.engine.decks[0].mpv.path is None
+    window.player.stop()
+    pause(200)
+    assert all(deck.mpv.path is None for deck in window.engine.decks)
+
+
+def test_visualization_follows_the_music(make_window, tmp_path):
+    window = make_window()
+    window.show_now_playing()
+    window.set_visualization("Ondas")
+    window.open_paths([make_wav(tmp_path / "m" / "a.wav", seconds=20)])
+    wait_for(lambda: window.engine.position > 0)
+    window.engine.seek(12)
+    visual = window.engine.visualizer.mpv
+    wait_for(lambda: visual.time_pos and abs(visual.time_pos - window.engine.position) < 0.2)
+    window.player.pause()
+    assert visual.pause
+    window.player.stop()
+    pause(100)
+    assert visual.path is None

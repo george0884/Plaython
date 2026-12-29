@@ -5,7 +5,7 @@ from PySide6.QtCore import QObject, Signal
 from .engine import Engine
 from .library import Library
 from .media import is_url
-from .playqueue import PlayQueue
+from .playqueue import REPEAT_ONE, PlayQueue
 
 
 class Player(QObject):
@@ -23,8 +23,11 @@ class Player(QObject):
         self.visualization = ""
         self.active = False  # hay una pista cargada en el motor
         self.stop_after_current = False
+        self.crossfade = 0  # segundos de fundido; con 0 las pistas se enlazan sin pausa
+        self._ready = False  # la pista actual ya está abierta
         self._failures = 0
         self._counted = False
+        self.queue_changed.connect(self._prepare_next)
         engine.finished.connect(self._on_finished)
         engine.failed.connect(self._on_failed)
         engine.loaded.connect(self._on_loaded)
@@ -68,6 +71,22 @@ class Player(QObject):
                 self.track_changed.emit(self.current)
         self.queue_changed.emit()
 
+    def move(self, source: int, target: int) -> None:
+        self.queue.move(source, target)
+        self._prepare_next()
+
+    def set_shuffle(self, enabled: bool) -> None:
+        self.queue.set_shuffle(enabled)
+        self._prepare_next()
+
+    def set_repeat(self, mode: str) -> None:
+        self.queue.repeat = mode
+        self._prepare_next()
+
+    def set_stop_after_current(self, enabled: bool) -> None:
+        self.stop_after_current = enabled
+        self._prepare_next()
+
     def clear(self) -> None:
         self.queue.set([])
         self.stop()
@@ -94,8 +113,9 @@ class Player(QObject):
             self.engine.set_paused(True)
 
     def stop(self) -> None:
-        self.active = False
+        self.active = self._ready = False
         self.engine.stop()
+        self.engine.visualizer.hide()
         self.state_changed.emit()
 
     def next(self) -> None:
@@ -112,29 +132,74 @@ class Player(QObject):
 
     def set_visualization(self, name: str) -> None:
         self.visualization = name
-        if self.active and self._can_visualize():
-            self.engine.set_visualization(name)
+        self._show_visualization()
+
+    @property
+    def visualizing(self) -> bool:
+        return bool(self.visualization) and self.active and self._can_visualize()
+
+    def _show_visualization(self) -> None:
+        if self.visualizing:
+            self.engine.visualizer.show(self.visualization, self.current["path"], self.engine.paused)
+        else:
+            self.engine.visualizer.hide()
+
+    def _next_music(self) -> dict | None:
+        """La pista siguiente, si ella y la actual son música en disco y se pueden enlazar."""
+        if self.stop_after_current:
+            return None
+        pair = (self.current, self.queue.peek())
+        if all(track and track["kind"] == "audio" and not is_url(track["path"]) for track in pair):
+            return pair[1]
+        return None
+
+    def _prepare_next(self) -> None:
+        if self.active and self._ready:
+            track = self._next_music()
+            self.engine.set_next(track["path"] if track else None)
+
+    def _maybe_crossfade(self, position: float) -> None:
+        duration = self.engine.duration
+        if not self.crossfade or not self._ready or not duration or self.engine.looping:
+            return
+        # En pistas muy cortas el fundido ocupa como mucho un tercio.
+        fade = min(self.crossfade, duration / 3)
+        remaining = duration - position
+        if not 0.2 < remaining <= fade or self.queue.repeat == REPEAT_ONE or not self._next_music():
+            return
+        if not self._counted:
+            self._count_play()
+        self.queue.next(auto=True)
+        self._load(fade=remaining)
 
     def _can_visualize(self) -> bool:
         track = self.current
         return bool(track) and track["kind"] == "audio" and not is_url(track["path"])
 
-    def _load(self, start: float = 0, paused: bool = False) -> None:
+    def _load(self, start: float = 0, paused: bool = False, fade: float = 0) -> None:
         self.active = True
-        self._counted = False
+        self._ready = self._counted = False
+        if fade:
+            self.engine.begin_fade(fade)
         # La ventana prepara la superficie de vídeo antes de cargar el archivo.
         self.track_changed.emit(self.current)
-        visualization = self.visualization if self._can_visualize() else ""
-        self.engine.load(self.current["path"], visualization, start, paused)
+        self.engine.load(self.current["path"], start, paused, fading=bool(fade))
+        self._show_visualization()
         self.state_changed.emit()
 
     def _on_loaded(self) -> None:
+        if not self.active:
+            return
         self._failures = 0
+        self._ready = True
+        self._prepare_next()
 
     def _on_position(self, position: float) -> None:
         duration = self.current["duration"] if self.current else 0
         if self.active and not self._counted and duration and position > duration / 2:
             self._count_play()
+        if self.active:
+            self._maybe_crossfade(position)
 
     def _count_play(self) -> None:
         self._counted = True
@@ -156,8 +221,14 @@ class Player(QObject):
             self.stop()
             self.track_changed.emit(self.current)
             self.slept.emit()
-        elif self.queue.next(auto=True):
-            self._load()
+        elif track := self.queue.next(auto=True):
+            if self.engine.adopt_next(track["path"]):
+                self._ready = self._counted = False
+                self.track_changed.emit(track)
+                self._show_visualization()
+                self.state_changed.emit()
+            else:
+                self._load()
         else:
             self.stop()
 

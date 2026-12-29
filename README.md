@@ -4,9 +4,11 @@ Reproductor de música y vídeo de código abierto para Linux. Reúne la
 biblioteca de Windows Media Player, los atajos y el aire clásico de Winamp, y
 las herramientas de vídeo de VLC.
 
-![Biblioteca de álbumes](docs/biblioteca.png)
+**[Web del proyecto](https://george0884.github.io/Plaython/)**, con una demostración que suena.
 
-![Tema clásico con visualización](docs/clasico.png)
+![Biblioteca de álbumes](docs/noche.webp)
+
+![Tema clásico con visualización](docs/clasico.webp)
 
 ## Qué hace
 
@@ -19,6 +21,8 @@ las herramientas de vídeo de VLC.
 
 **Música**
 - MP3, FLAC, OGG, Opus, M4A, WMA, WAV y casi cualquier otro formato
+- Reproducción sin pausas entre pistas
+- Fundido entre canciones, de 2 a 12 segundos
 - Ecualizador de 10 bandas con ajustes predefinidos
 - Cuatro visualizaciones: barras, espectro, ondas y osciloscopio
 - Cola que se reordena arrastrando, aleatorio y repetición
@@ -85,6 +89,11 @@ python3 -m venv .venv
 xvfb-run -a .venv/bin/pytest
 ```
 
+La web está en `docs/`, sin dependencias ni compilación. Para verla en local:
+`python3 -m http.server -d docs`.
+
 ## Licencia
 
 [GPL-3.0](LICENSE) © george0884
+
+Las tipografías de la web, Unbounded y Onest, usan la SIL Open Font License.

@@ -4,20 +4,20 @@ import wave
 
 import pytest
 
-from plaython.engine import EQ_PRESETS, eq_filter
+from plaython.engine import EQ_PRESETS, eq_filter, fade_volumes
 from plaython.library import Library, matches
 from plaython.media import format_time, read_tags, read_track, to_path, write_tags
 from plaython.playlists import read_m3u, write_m3u
 from plaython.playqueue import REPEAT_ALL, REPEAT_ONE, PlayQueue
 
 
-def make_wav(path):
+def make_wav(path, seconds=1):
     path.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(path), "wb") as out:
         out.setnchannels(1)
         out.setsampwidth(2)
         out.setframerate(8000)
-        out.writeframes(b"\0\0" * 8000)
+        out.writeframes(b"\0\0" * 8000 * seconds)
     return str(path)
 
 
@@ -206,3 +206,27 @@ def test_unsupported_file_rejects_tags(tmp_path):
     (tmp_path / "x.txt").write_text("texto")
     with pytest.raises(ValueError):
         write_tags(str(tmp_path / "x.txt"), {"title": "x"})
+
+
+@pytest.mark.parametrize("shuffle", [False, True])
+@pytest.mark.parametrize("repeat", ["off", REPEAT_ALL, REPEAT_ONE])
+def test_peek_agrees_with_next(shuffle, repeat):
+    queue = PlayQueue(random.Random(4))
+    queue.set(items(5), 2)
+    queue.set_shuffle(shuffle)
+    queue.repeat = repeat
+    for _ in range(12):
+        expected = queue.peek()
+        actual = queue.next(auto=True)
+        if expected is None:
+            assert actual is None or shuffle  # al barajar de nuevo no se puede saber
+        else:
+            assert actual == expected
+
+
+def test_fade_keeps_constant_power():
+    assert fade_volumes(70, 0) == pytest.approx((70, 0))
+    assert fade_volumes(70, 1) == pytest.approx((0, 70), abs=1e-3)
+    for progress in (0.1, 0.5, 0.8):
+        leaving, entering = (v / 100 for v in fade_volumes(100, progress))
+        assert (leaving**3) ** 2 + (entering**3) ** 2 == pytest.approx(1)
