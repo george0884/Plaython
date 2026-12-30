@@ -27,6 +27,12 @@ while _missing:  # unas dependen de otras: se repite mientras se vaya cargando a
         break
     _missing = _left
 
+# Los programas que abra Plaython (el navegador, por ejemplo) tienen que usar las bibliotecas del sistema
+_path = os.environ.pop("LD_LIBRARY_PATH_ORIG", None)
+os.environ.pop("LD_LIBRARY_PATH", None)
+if _path:
+    os.environ["LD_LIBRARY_PATH"] = _path
+
 from plaython.__main__ import main  # noqa: E402
 
 sys.exit(main())

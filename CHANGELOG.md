@@ -2,6 +2,14 @@
 
 Las versiones de **Plaython**. Los números siguen [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.7.0] — 2026-12-30
+
+- La AppImage se instala como aplicación: al abrirla lo ofrece, y queda en el menú y en «Abrir con…». Al abrir una
+  versión más nueva, ofrece actualizar la instalada. También está en el menú **Ayuda**, igual que quitarla.
+- «Abrir con…» aparece en todos los formatos que reproduce: se suman AIFF, APE, WavPack, Musepack, MIDI, AC3, DTS, M4B,
+  MKA, TS, 3GP, ASF y RealMedia, y WAV y AVI en los escritorios más nuevos.
+- En la AppImage, los enlaces abren bien el navegador del sistema.
+
 ## [0.6.0] — 2026-12-30
 
 - Paquetes para instalar: `.deb` con repositorio apt, AppImage y paquete de Arch.

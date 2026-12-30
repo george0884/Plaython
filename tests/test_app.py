@@ -10,7 +10,7 @@ import pytest
 from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer
 from PySide6.QtGui import QKeySequence
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from plaython.library import Library
 from plaython.mainwindow import MainWindow
@@ -497,3 +497,24 @@ def test_new_versions_are_announced(make_window, monkeypatch):
     window = make_window()
     window.check_updates()  # con apt avisa el sistema
     assert "99.0.0" not in window.version_label.text()
+
+
+def test_the_appimage_offers_to_install_itself_once(make_window, monkeypatch):
+    from plaython import integration
+
+    done = []
+    monkeypatch.setattr(integration, "available", lambda: True)
+    monkeypatch.setattr(integration, "installed", lambda: "")
+    monkeypatch.setattr(integration, "install", lambda: done.append(1))
+    window = make_window()
+    window.offer_install()
+    (box,) = window.findChildren(QMessageBox)
+    box.defaultButton().click()
+    assert done == [1]
+    wait_for(lambda: not window.findChildren(QMessageBox))
+    window.offer_install()  # ya se preguntó
+    assert not window.findChildren(QMessageBox)
+    monkeypatch.setattr(integration, "installed", lambda: "0.0.1")
+    window.settings.setValue("install_asked", "0.0.1")
+    window.offer_install()  # esta es más nueva que la instalada
+    assert "0.0.1" in window.findChildren(QMessageBox)[0].text()

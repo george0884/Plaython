@@ -2,9 +2,11 @@ import json
 import os
 import random
 import wave
+from pathlib import Path
 
 import pytest
 
+from plaython import __version__, integration, media, updates
 from plaython.engine import EQ_PRESETS, eq_filter, fade_volumes, layout_name, quality_text, surround_filter
 from plaython.library import Library, matches
 from plaython.media import format_time, read_quality, read_tags, read_track, to_path, write_tags
@@ -335,3 +337,60 @@ def test_version_comparison():
     assert not newer("0.9.9", "0.10.0") and not newer("0.6.0", "0.6.0")
     assert not newer("", "0.6.0") and not newer("beta", "0.6.0")
     assert channel() == "fuente"
+
+
+def test_every_format_is_offered_in_open_with():
+    """Cada extensión que reproduce tiene su tipo en el lanzador, con el nombre que usa este sistema."""
+    globs = Path("/usr/share/mime/globs2")
+    if not globs.exists():
+        pytest.skip("hace falta shared-mime-info")
+    known = {}
+    for line in globs.read_text().splitlines():
+        if not line.startswith("#"):
+            _, mime, pattern = line.split(":")[:3]
+            known.setdefault(pattern.lower(), set()).add(mime)
+    text = (Path(__file__).parents[1] / "plaython.desktop").read_text()
+    (ours,) = [set(line[9:].split(";")) for line in text.splitlines() if line.startswith("MimeType=")]
+    missing = [
+        ext for ext in media.MEDIA_EXTS | media.PLAYLIST_EXTS if "*" + ext in known and not known["*" + ext] & ours
+    ]
+    assert not missing
+
+
+def test_appimage_installs_as_an_application(tmp_path, monkeypatch):
+    home = tmp_path / "ca $a%"
+    here = tmp_path / "app"
+    here.mkdir()
+    root = Path(__file__).parents[1]
+    (here / "plaython.svg").write_bytes((root / "plaython/plaython.svg").read_bytes())
+    (here / "plaython.desktop").write_bytes((root / "plaython.desktop").read_bytes())
+    image = tmp_path / "Plaython.AppImage"
+    image.write_text("nueva")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    monkeypatch.setenv("APPIMAGE", str(image))
+    monkeypatch.setattr(integration, "HERE", here)
+    monkeypatch.setattr(integration, "SYSTEM", ())
+    monkeypatch.setattr(updates, "channel", lambda: "appimage")
+    old = tmp_path / "venv"  # lo que deja ./install.sh: un enlace que no hay que seguir
+    old.write_text("vieja")
+    integration.binary().parent.mkdir(parents=True)
+    integration.binary().symlink_to(old)
+
+    assert integration.available() and integration.pending() and not integration.installed()
+    integration.install()
+    assert integration.binary().read_text() == "nueva" and old.read_text() == "vieja"
+    assert os.access(integration.binary(), os.X_OK) and integration.icon().exists()
+    assert integration.installed() == __version__ and not integration.pending()
+    text = integration.launcher().read_text()
+    assert f'Exec="{tmp_path}/ca \\\\$a%%/.local/bin/plaython" %U' in text
+    integration.launcher().write_text(text.replace(integration.MARK + __version__, integration.MARK + "0.1.0"))
+    assert integration.pending()  # hay una más nueva que la instalada
+
+    monkeypatch.setenv("APPIMAGE", str(integration.binary()))
+    integration.install()  # desde la propia copia instalada
+    assert integration.binary().read_text() == "nueva"
+    integration.uninstall()
+    assert not any(p.exists() for p in (integration.binary(), integration.launcher(), integration.icon()))
+    monkeypatch.setattr(updates, "channel", lambda: "apt")
+    assert not integration.available()

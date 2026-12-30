@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import __version__, covers, updates
+from . import __version__, covers, integration, updates
 from .desktop import Desktop
 from .dialogs import AdjustDialog, EqualizerDialog, FoldersDialog, TagDialog
 from .engine import PASSTHROUGH, SURROUND, VISUALIZATIONS, Engine
@@ -546,6 +546,10 @@ class MainWindow(QMainWindow):
         self.addAction(leave)
 
         menu = bar.addMenu("A&yuda")
+        if integration.available():
+            self._action(menu, "Instalar como aplicación", self.install_app)
+            self._action(menu, "Quitar del sistema", self.uninstall_app)
+            menu.addSeparator()
         if updates.channel() != "apt":  # con apt avisa y actualiza el propio sistema
             self._action(menu, "Buscar actualizaciones", lambda: self.check_updates(asked=True))
             notify = self._action(menu, "Avisar de versiones nuevas", self.set_update_notices, checkable=True)
@@ -1425,6 +1429,57 @@ class MainWindow(QMainWindow):
         elif event.type() == QEvent.Type.KeyPress and watched is self.table:
             self._enter_pressed = event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
         return super().eventFilter(watched, event)
+
+    def offer_install(self) -> None:
+        """La AppImage pregunta una vez si se instala; después, solo al abrir una más nueva que la instalada."""
+        if not integration.available() or not integration.pending():
+            return
+        asked = self.settings.value("install_asked", "")
+        if asked == __version__ or (asked and not integration.installed()):
+            return
+        self.settings.setValue("install_asked", __version__)
+        old = integration.installed()
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle("Plaython")
+        box.setText(f"¿Actualizar Plaython {old} a {__version__}?" if old else "¿Instalar Plaython como aplicación?")
+        box.setInformativeText(
+            "Se cambia la copia instalada por esta."
+            if old
+            else "Aparecerá en el menú y en «Abrir con…» de tus canciones y vídeos. No pide contraseña y se quita"
+            " en el menú Ayuda."
+        )
+        yes = box.addButton("Actualizar" if old else "Instalar", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Ahora no", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(yes)
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        yes.clicked.connect(self.install_app)
+        box.open()  # sin bloquear: la canción que se abrió ya está sonando
+
+    def install_app(self) -> None:
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            integration.install()
+        except OSError as error:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "No se pudo instalar", str(error))
+            return
+        QApplication.restoreOverrideCursor()
+        self.statusBar().showMessage("Plaython está instalado: búscalo en el menú o en «Abrir con…»", 8000)
+
+    def uninstall_app(self) -> None:
+        if not integration.installed():
+            self.statusBar().showMessage("Plaython no está instalado en el sistema", 6000)
+            return
+        question = "¿Quitar Plaython del sistema? La biblioteca y los ajustes se conservan."
+        if QMessageBox.question(self, "Quitar del sistema", question) != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            integration.uninstall()
+        except OSError as error:
+            QMessageBox.warning(self, "No se pudo quitar", str(error))
+            return
+        self.statusBar().showMessage("Plaython ya no está instalado en el sistema", 6000)
 
     def set_update_notices(self, on: bool) -> None:
         self.settings.setValue("update_notices", on)

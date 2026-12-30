@@ -51,7 +51,8 @@ La biblioteca y los ajustes se conservan.
 En la [última versión publicada](https://github.com/george0884/Plaython/releases/latest):
 
 - **AppImage**, para cualquier distribución reciente (glibc 2.39 o posterior: Fedora 40, openSUSE Tumbleweed...). Dale
-  permiso de ejecución (`chmod +x Plaython-*.AppImage`) y ábrela.
+  permiso de ejecución (`chmod +x Plaython-*.AppImage`) y ábrela. La primera vez ofrece instalarse como aplicación:
+  queda en el menú y en «Abrir con…», sin contraseña. También está en **Ayuda → Instalar como aplicación**.
 - **Arch** y derivadas: baja el `.pkg.tar.zst` e instálalo con `sudo pacman -U plaython-*.pkg.tar.zst`.
 
 En estas, el programa avisa cuando hay una versión nueva; se apaga en **Ayuda → Avisar de versiones nuevas**. Para
@@ -121,6 +122,9 @@ plaython cancion.mp3 ~/Vídeos     # archivos, carpetas, listas M3U o URL
 | `Ctrl+I` | Imagen, subtítulos y sincronía |
 | `Ctrl+3` | Modo compacto |
 | `Ctrl+F` | Buscar |
+
+Para abrir una canción o un vídeo desde el gestor de archivos: clic derecho → **Abrir con… → Plaython**. Si quieres
+que sea siempre el que los abra, marca ahí mismo la casilla de recordar la elección.
 
 ## Ecualizador, envolvente y Dolby
 
