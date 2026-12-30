@@ -50,6 +50,9 @@ rm -f AppDir/_internal/lib{X11,xcb,asound,fontconfig,freetype,harfbuzz,z}.so*
 # Estas, las del equipo si están (ver appimage.py)
 mkdir AppDir/_internal/respaldo
 mv AppDir/_internal/lib{va,va-drm,va-x11,va-wayland,vdpau,pipewire-0.3,jack}.so* AppDir/_internal/respaldo/
+# PyInstaller no la incluye, libmpv la necesita y algunas distribuciones (Fedora) la traen en un paquete aparte
+cp "$(realpath "$(ldconfig -p | awk '/libwayland-cursor\.so\.0 .*x86-64/ {print $NF; exit}')")" \
+    AppDir/_internal/respaldo/libwayland-cursor.so.0
 cp "$raiz/plaython.desktop" "$raiz/plaython/plaython.svg" AppDir/
 mkdir -p AppDir/usr/share/metainfo
 cp "$raiz/empaquetado/plaython.metainfo.xml" AppDir/usr/share/metainfo/

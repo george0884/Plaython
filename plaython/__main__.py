@@ -49,6 +49,7 @@ def main() -> int:
         from .library import Library
         from .mainwindow import MainWindow
     except OSError as error:  # el módulo mpv no encuentra la biblioteca del sistema
+        print(f"Falta libmpv: {error}", file=sys.stderr, flush=True)
         QMessageBox.critical(
             None, "Falta libmpv", f"Instala libmpv con el gestor de paquetes de tu sistema.\n\n{error}"
         )
