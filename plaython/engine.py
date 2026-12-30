@@ -19,6 +19,14 @@ EQ_PRESETS = {
 VISUALIZATIONS = {
     "Barras": "[aid1]showfreqs=s=1280x720:mode=bar:ascale=log:fscale=log:win_size=2048"
     ":colors=0x3aa0ff|0x7ee0ff,format=yuv420p[vo]",
+    # Como los reproductores de los 90: barras en bloques verdes, amarillos y rojos según la altura, con el tope
+    # que queda arriba y baja de a poco (lagfun recuerda la altura y se apaga; el tope es el borde de lo recordado).
+    "Barras clásicas": "[aid1]showfreqs=s=40x180:mode=bar:ascale=log:fscale=log:win_size=2048:colors=white,format=gray,"
+    "lagfun=decay=0.95,geq=lum='if(gte(lum(X\\,Y)\\,250)+gt(lum(X\\,Y)\\,60)*lte(lum(X\\,Y-3)\\,60)\\,255\\,0)',"
+    "scale=1280x720:flags=neighbor,setsar=1,format=gbrp[bars];"
+    "gradients=s=1280x720:c0=0xff2020:c1=0xffd000:c2=0x20e040:x0=0:y0=0:x1=0:y1=719:nb_colors=3:speed=0.00001:r=30,"
+    "drawgrid=w=32:h=12:t=3:c=black,format=gbrp[leds];"
+    "[bars][leds]blend=all_mode=multiply:shortest=1,format=yuv420p[vo]",
     "Espectro": "[aid1]showcqt=s=1280x720:r=30:axis=0,format=yuv420p[vo]",
     "Ondas": "[aid1]showwaves=s=1280x720:mode=cline:r=30:colors=0x3aa0ff|0x7ee0ff,format=yuv420p[vo]",
     "Osciloscopio": "[aid1]avectorscope=s=720x720:r=30:zoom=2:rc=40:gc=160:bc=255,format=yuv420p[vo]",

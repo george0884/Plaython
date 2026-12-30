@@ -1,3 +1,4 @@
+import json
 import os
 import random
 import wave
@@ -230,3 +231,77 @@ def test_fade_keeps_constant_power():
     for progress in (0.1, 0.5, 0.8):
         leaving, entering = (v / 100 for v in fade_volumes(100, progress))
         assert (leaving**3) ** 2 + (entering**3) ** 2 == pytest.approx(1)
+
+
+JPEG = b"\xff\xd8\xff\xe0 imagen"
+
+
+def fake_web(monkeypatch, answers):
+    """Reemplaza la red: cada URL que empieza con una clave devuelve su respuesta."""
+    from plaython import covers
+
+    asked = []
+
+    def get(url, limit=0):
+        asked.append(url)
+        for start, answer in answers.items():
+            if url.startswith(start):
+                if isinstance(answer, Exception):
+                    raise answer
+                return answer if isinstance(answer, bytes) else json.dumps(answer).encode()
+        raise OSError("sin red")
+
+    monkeypatch.setattr(covers, "_get", get)
+    return asked
+
+
+def test_online_cover_is_found_cached_and_shared_by_the_album(monkeypatch, tmp_path):
+    from plaython import covers
+
+    asked = fake_web(
+        monkeypatch,
+        {
+            "https://api.deezer.com/search/album": {
+                "data": [
+                    {"artist": {"name": "Otro"}, "cover_xl": "https://img/otro.jpg"},
+                    {"artist": {"name": "Barry White"}, "cover_xl": "https://img/barry.jpg"},
+                ]
+            },
+            "https://img/barry.jpg": JPEG,
+        },
+    )
+    # Como lo deja yt-dlp: el álbum empieza con el artista.
+    track = {"artist": "Barry White", "album": "Barry White - His Greatest Hits", "title": "Love Theme (Official)"}
+    assert covers.should_fetch(tmp_path, track)
+    assert covers.fetch(tmp_path, track) == JPEG
+    assert "His+Greatest+Hits" in asked[0] and "Barry+White+-" not in asked[0]
+    assert not covers.should_fetch(tmp_path, track)
+    same_album = {"artist": "barry white", "album": "His Greatest Hits", "title": "Otra"}
+    assert covers.cached(tmp_path, same_album) == JPEG
+
+
+def test_online_cover_falls_back_and_remembers_misses(monkeypatch, tmp_path):
+    from plaython import covers
+
+    fake_web(
+        monkeypatch,
+        {
+            "https://api.deezer.com/": {"data": []},
+            "https://itunes.apple.com/": {"results": [{"artistName": "Nadie", "artworkUrl100": "x"}]},
+        },
+    )
+    track = {"artist": "Desconocido", "album": "", "title": "Tema"}
+    assert covers.fetch(tmp_path, track) is None
+    assert not covers.should_fetch(tmp_path, track)  # no insiste hasta dentro de una semana
+
+    fake_web(monkeypatch, {"https://api.deezer.com/": {"data": []}})  # iTunes sin red
+    other = {"artist": "Otra", "album": "", "title": "Tema"}
+    assert covers.fetch(tmp_path, other) is None
+    assert covers.should_fetch(tmp_path, other)  # un corte de red no cuenta como «no existe»
+
+
+def test_online_cover_needs_an_artist_and_skips_videos(tmp_path):
+    from plaython import covers
+
+    assert not covers.should_fetch(tmp_path, {"artist": "", "album": "A", "title": "T"})
+    assert not covers.should_fetch(tmp_path, {"artist": "X", "album": "A", "title": "T", "kind": "video"})
