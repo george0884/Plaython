@@ -133,9 +133,9 @@ def test_every_visualization_draws(make_window, music):
     for name in VISUALIZATIONS:
         window.set_visualization(name)
         wait_for(lambda: window.engine.visualizer.mpv.vo_configured and window.engine.position > 0)
-        assert window.now_playing.currentWidget() is window.visual
+        assert window.now_playing.currentWidget() is window.music_page and not window.visual_panel.isHidden()
     window.set_visualization("")
-    assert window.now_playing.currentWidget() is window.cover
+    assert window.cover.isVisible() and window.visual_panel.isHidden()
     wait_for(lambda: window.player.playing and window.engine.position > 0)
 
 
@@ -272,7 +272,7 @@ def test_stopping_or_jumping_cancels_the_crossfade(make_window, tmp_path):
     wait_for(lambda: window.engine.position > 0)
     window.engine.seek(4.2)
     wait_for(lambda: window.engine.fading)
-    assert window.now_playing.currentWidget() is window.visual
+    assert window.now_playing.currentWidget() is window.music_page and not window.visual_panel.isHidden()
     window.player.jump(2)
     assert not window.engine.fading
     wait_for(lambda: window.engine.position > 0 and window.engine.path == long[2])
@@ -298,19 +298,37 @@ def test_visualization_follows_the_music(make_window, tmp_path):
     assert visual.path is None
 
 
-def test_visualization_button_and_shortcut_cycle(make_window, music):
+def test_visualization_button_and_controls(make_window, music):
     window = make_window()
-    window.set_visualization("")
+    window.set_repeat("one")
+    window.open_paths(music[:1])
+    wait_for(lambda: window.engine.position > 0)
+    QTest.mouseClick(window.thumb, Qt.MouseButton.LeftButton)
+    assert window.cover.isVisible() and not window.visual_panel.isVisible()
     window.visualization_button.click()
-    assert window.player.visualization == "Barras"
+    assert window.player.visualization == window.visual_name.text() == "Barras"
     assert window.visualization_actions["Barras"].isChecked()
-    assert "barras" in window.visualization_button.toolTip()
-    for _ in range(len(window.visualization_actions) - 2):
-        press(window, "Ctrl+K")
-    assert window.player.visualization == "Osciloscopio"
+    assert window.cover.isVisible() and window.visual.isVisible()
     press(window, "Ctrl+K")
+    window.visual_next.click()
+    assert window.player.visualization == "Espectro"
+    for _ in range(3):
+        window.visual_previous.click()
+    assert window.player.visualization == "Osciloscopio"
+    window.visual_expand.click()
+    assert not window.cover.isVisible() and window.visual.isVisible()
+    window.show_library()
+    QTest.mouseClick(window.thumb, Qt.MouseButton.LeftButton)
+    assert window.cover.isVisible() and window.visual.isVisible()
+    window.visual_expand.click()
+    window.visualization_button.click()  # al apagarla queda solo la carátula
     assert window.player.visualization == ""
     assert window.visualization_actions[""].isChecked()
+    assert window.cover.isVisible() and not window.visual_panel.isVisible()
+    window.close()
+    window = make_window()
+    window.visualization_button.click()  # recuerda la última
+    assert window.player.visualization == "Osciloscopio"
 
 
 def test_visualizations_keep_up_after_seeking_far(make_window, tmp_path):

@@ -185,6 +185,7 @@ class Visualizer:
 
     def show(self, name: str, path: str, paused: bool) -> None:
         self.mpv["lavfi-complex"] = VISUALIZATIONS[name]
+        self.mpv["keepaspect"] = name == "Osciloscopio"  # las demás llenan todo el ancho; esta se deformaría
         self.mpv.pause = paused
         self.mpv.command("loadfile", path, "replace")
         self.running = True
