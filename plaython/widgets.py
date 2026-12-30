@@ -22,6 +22,7 @@ QMenu::separator { height: 1px; background: @line; margin: 4px 8px; }
 QTreeWidget, QListWidget, QTableView { background: @panel; border: none; outline: 0;
     alternate-background-color: @stripe; selection-background-color: @select; selection-color: @seltext; }
 QTreeWidget::item { padding: 5px 2px; }
+QLabel#version { background: @panel; color: @muted; font-size: 8pt; padding: 4px 10px 6px; }
 QTreeWidget::item:selected, QListWidget::item:selected { background: @select; color: @seltext; }
 QHeaderView::section { background: @raised; color: @muted; border: none; padding: 6px; }
 QLineEdit, QComboBox { background: @raised; border: 1px solid @line; border-radius: 5px; padding: 5px 8px; }

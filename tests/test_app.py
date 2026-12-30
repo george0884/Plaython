@@ -309,3 +309,27 @@ def test_visualization_button_and_shortcut_cycle(make_window, music):
     press(window, "Ctrl+K")
     assert window.player.visualization == ""
     assert window.visualization_actions[""].isChecked()
+
+
+def test_visualizations_keep_up_after_seeking_far(make_window, tmp_path):
+    """Una fuente de imagen propia arranca en 0: al adelantar tendría que fabricar todo hasta ahí y congela."""
+    from plaython.engine import VISUALIZATIONS
+
+    window = make_window()
+    window.show_now_playing()
+    window.open_paths([make_wav(tmp_path / "larga.wav", seconds=240)])
+    wait_for(lambda: window.engine.position > 0)
+    for name in VISUALIZATIONS:
+        window.set_visualization(name)
+        window.engine.seek(200)
+        started = time.monotonic()
+        wait_for(lambda: window.engine.position > 200.5)
+        assert time.monotonic() - started < 5, name
+
+
+def test_version_is_shown(make_window):
+    from plaython import __version__
+
+    window = make_window()
+    assert window.version_label.text() == f"Plaython {__version__}"
+    assert window.version_label.isVisible()

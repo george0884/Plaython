@@ -251,8 +251,19 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.queue_label)
         layout.addWidget(self.queue_list)
 
+        # La versión, abajo a la izquierda, debajo de la biblioteca
+        self.version_label = QLabel(f"Plaython {__version__}")
+        self.version_label.setObjectName("version")
+        self.version_label.setToolTip("Versión de Plaython")
+        left = QWidget()
+        side = QVBoxLayout(left)
+        side.setContentsMargins(0, 0, 0, 0)
+        side.setSpacing(0)
+        side.addWidget(self.sidebar, 1)
+        side.addWidget(self.version_label)
+
         self.splitter = QSplitter()
-        for widget in (self.sidebar, self.pages, self.queue_panel):
+        for widget in (left, self.pages, self.queue_panel):
             self.splitter.addWidget(widget)
         self.splitter.setChildrenCollapsible(False)
         self.splitter.setStretchFactor(1, 1)
