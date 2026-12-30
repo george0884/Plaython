@@ -52,10 +52,11 @@ bash empaquetado/armar-deb.sh         # salida/plaython_X.Y.Z_amd64.deb
 bash empaquetado/armar-appimage.sh    # salida/Plaython-X.Y.Z-x86_64.AppImage (en Ubuntu 24.04)
 ```
 
-## Launchpad (PPA para Ubuntu 26.04 y posteriores)
+## Launchpad (PPA para Ubuntu 24.04, 26.04 y 26.10)
 
-En Ubuntu 26.04 y 26.10, PySide6, python-mpv y mutagen están en los repositorios, así que el paquete del PPA no lleva
-nada incluido. Ubuntu 24.04 y Debian 12 no tienen PySide6: para ellos sigue el repositorio apt de la web.
+Desde Ubuntu 26.04, PySide6, python-mpv y mutagen están en los repositorios, así que el paquete no lleva nada incluido.
+Ubuntu 24.04 no tiene PySide6: el suyo lleva dentro lo mismo que el `.deb` de la web, solo para x86_64. Ubuntu 22.04 no
+entra, porque no tiene libmpv 2. Para Debian está el repositorio apt de la web.
 
 **Una sola vez.** La cuenta, la clave GPG y su registro son los mismos de Linux Ultimate Tools. Solo falta crear el PPA:
 en [tu perfil de Launchpad](https://launchpad.net/~theonex) → *Create a new PPA*, con `plaython` como *URL* y `Plaython`
@@ -68,8 +69,8 @@ bash empaquetado/subir-ppa.sh --probar    # opcional: arma el .deb para probarlo
 bash empaquetado/subir-ppa.sh             # firma y sube
 ```
 
-Launchpad arma los paquetes en unos minutos y avisa por correo. Si una subida falla, se repite con `REV=2`. Tu nombre y
-el correo de la clave quedan a la vista en el PPA.
+Launchpad arma los paquetes en unos minutos y avisa por correo. Si una subida falla, se repite con `REV=2`; para una
+sola versión de Ubuntu, `SERIES=noble`. Tu nombre y el correo de la clave quedan a la vista en el PPA.
 
 Quien lo instala:
 

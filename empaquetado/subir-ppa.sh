@@ -7,11 +7,14 @@
 #
 # Se puede cambiar con variables:
 #   PPA="ppa:usuario/nombre"        otro PPA
-#   SERIES="resolute stonking"      las versiones de Ubuntu (26.04 y 26.10). Las anteriores no tienen PySide6
+#   SERIES="noble resolute stonking"  las versiones de Ubuntu (24.04, 26.04 y 26.10). Con SERIES=noble, solo esa
 #   REV=2                           si vuelves a subir la misma versión: Launchpad no acepta repetir número
 #   DEBFULLNAME / DEBEMAIL          nombre y correo de la clave. Se ven en el PPA
 #
-# Necesita: sudo apt install devscripts debhelper dput gnupg
+# Ubuntu 24.04 no tiene PySide6: su paquete lleva dentro lo mismo que el .deb de la web (Launchpad arma sin conexión).
+# Desde la 26.04 no lleva nada incluido: todo sale de los repositorios de Ubuntu.
+#
+# Necesita: sudo apt install devscripts debhelper dput gnupg python3-pip
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,12 +28,20 @@ programas=(dpkg-buildpackage dh git)
 for c in "${programas[@]}"; do
     command -v "$c" > /dev/null && continue
     echo "❌ Falta $c. Instala lo necesario con:"
-    echo "   sudo apt install devscripts debhelper dput gnupg"
+    echo "   sudo apt install devscripts debhelper dput gnupg python3-pip"
     exit 1
 done
 
 PPA=${PPA:-ppa:theonex/plaython}
-read -r -a series <<< "${SERIES:-resolute stonking}"
+read -r -a series <<< "${SERIES:-noble resolute stonking}"
+incluidas=" noble " # las que llevan dentro PySide6
+for serie in "${series[@]}"; do
+    [[ $incluidas == *" $serie "* ]] || continue
+    python3 -m pip --version > /dev/null 2>&1 && continue
+    echo "❌ Falta pip, para bajar lo que va incluido en $serie. Instálalo con:"
+    echo "   sudo apt install python3-pip"
+    exit 1
+done
 version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' plaython/__init__.py)
 grep -q "^## \[$version\] — " CHANGELOG.md || { echo "❌ Falta la entrada de $version en CHANGELOG.md"; exit 1; }
 nombre=$(sed -n 's/^Maintainer: \(.*\) <.*/\1/p' debian/control)
@@ -69,16 +80,27 @@ mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}"
 trabajo=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/plaython-ppa.XXXXXX")
 trap 'rm -rf -- "$trabajo"' EXIT
 
-# Copia limpia para una versión de Ubuntu. En el PPA no va nada incluido: todo sale de los repositorios de Ubuntu
+# Copia limpia para una versión de Ubuntu
 preparar() { # serie, versión del paquete
     local d="$trabajo/$1/plaython"
     mkdir -p "$d"
     git ls-files -co --exclude-standard -z | grep -zv '^\(docs\|tests\|\.github\)/' | tar --null -T - -cf - | tar -xf - -C "$d"
-    install -m 644 empaquetado/ppa/control "$d/debian/control"
-    install -m 755 empaquetado/ppa/rules "$d/debian/rules"
-    printf 'README.md\nCREDITOS.md\n' > "$d/debian/docs"
+    if [[ $incluidas == *" $1 "* ]]; then
+        bash empaquetado/bajar-dependencias.sh "$d/vendor" > "$trabajo/vendor.log" 2>&1 || {
+            tail -n 20 "$trabajo/vendor.log"
+            echo "❌ No se pudo bajar lo que va incluido"
+            exit 1
+        }
+        # En un solo archivo: dpkg-source deja fuera los .so sueltos. Lo abre debian/rules
+        tar -C "$d" --sort=name --owner=0 --group=0 -cf "$d/vendor.tar" vendor
+        rm -rf -- "$d/vendor"
+    else
+        install -m 644 empaquetado/ppa/control "$d/debian/control"
+        install -m 755 empaquetado/ppa/rules "$d/debian/rules"
+        printf 'README.md\nCREDITOS.md\n' > "$d/debian/docs"
+        sed -i '/^Files: vendor\//,$d' "$d/debian/copyright" # lo de vendor/ aquí no va
+    fi
     sed -i "s|^Maintainer: .*|Maintainer: $nombre <$correo>|" "$d/debian/control"
-    sed -i '/^Files: vendor\//,$d' "$d/debian/copyright" # lo de vendor/ aquí no va
     cat > "$d/debian/changelog" << EOF
 plaython ($2) $1; urgency=medium
 
@@ -102,9 +124,10 @@ if [ "$modo" = --probar ]; then
     preparar "${series[0]}" "$version~local1"
     armar "$trabajo/${series[0]}/plaython" -b -us -uc
     mkdir -p salida
-    cp "$trabajo/${series[0]}"/plaython_*_all.deb salida/
-    echo "✓ salida/plaython_$version~local1_all.deb. Para probarlo en Ubuntu 26.04 o posterior:"
-    echo "  sudo apt install ./salida/plaython_$version~local1_all.deb"
+    cp "$trabajo/${series[0]}"/plaython_*.deb salida/
+    deb=$(cd "$trabajo/${series[0]}" && ls plaython_*.deb)
+    echo "✓ salida/$deb. Para probarlo en Ubuntu ${series[0]}:"
+    echo "  sudo apt install ./salida/$deb"
     exit 0
 fi
 

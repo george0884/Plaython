@@ -147,20 +147,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ubuntu: ["26.04", "26.10"]
+        include:
+          - { ubuntu: "24.04", serie: noble }
+          - { ubuntu: "26.04", serie: resolute }
+          - { ubuntu: "26.10", serie: stonking }
     steps:
       - uses: actions/checkout@v7
       - name: Armar, instalar y abrir en un Ubuntu ${{ matrix.ubuntu }} limpio
         run: |
-          docker run --rm -v "$PWD:/plaython" ubuntu:${{ matrix.ubuntu }} bash -euc '
+          docker run --rm -v "$PWD:/plaython" -e SERIES=${{ matrix.serie }} ubuntu:${{ matrix.ubuntu }} bash -euc '
             export DEBIAN_FRONTEND=noninteractive
             apt-get update -qq
-            apt-get install -y -qq build-essential debhelper git xvfb xauth > /dev/null
+            apt-get install -y -qq build-essential debhelper git python3-pip xvfb xauth > /dev/null
             git config --global --add safe.directory /plaython
             cd /plaython
             bash empaquetado/subir-ppa.sh --fuente
-            bash empaquetado/subir-ppa.sh --probar
-            apt-get install -y -qq ./salida/plaython_*_all.deb > /dev/null
+            # El .deb se arma como en Launchpad: a partir del paquete fuente y nada más
+            dpkg-source -x salida/ppa/plaython_*.dsc /tmp/plaython > /dev/null
+            (cd /tmp/plaython && dpkg-buildpackage -b -us -uc > /dev/null 2>&1)
+            apt-get install -y -qq /tmp/plaython_*.deb > /dev/null
             bash empaquetado/probar.sh plaython
             apt-get purge -y -qq plaython > /dev/null
             test ! -e /usr/lib/plaython'
@@ -259,7 +264,7 @@ jobs:
             echo
             echo "---"
             echo "**Instalar:** Debian y Ubuntu: [repositorio apt](https://george0884.github.io/Plaython/#instalar), que se"
-            echo "actualiza con el sistema · Ubuntu 26.04+: \`ppa:theonex/plaython\` ·"
+            echo "actualiza con el sistema · Ubuntu 24.04+: \`ppa:theonex/plaython\` ·"
             echo "Arch: \`.pkg.tar.zst\` · Otras: \`.AppImage\` (dale permiso de ejecución y ábrela)."
             echo
             echo "**Licencias:** [créditos](https://github.com/george0884/Plaython/blob/v$VERSION/CREDITOS.md). El código fuente de"

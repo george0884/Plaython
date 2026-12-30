@@ -6,7 +6,7 @@ Features:
 - Dolby and DTS audio, decoded or sent straight to your receiver
 - Visualizations, video, subtitles and chapters
 
-For Ubuntu 26.04 and later. For Ubuntu 24.04 and Debian: https://george0884.github.io/Plaython/#instalar
+For Ubuntu 24.04, 26.04 and 26.10. For Debian: https://george0884.github.io/Plaython/#instalar
 
 Install: sudo add-apt-repository ppa:theonex/plaython && sudo apt install plaython
 
@@ -23,7 +23,7 @@ Funciones:
 - Dolby y DTS, decodificados o directos a tu receptor
 - Visualizaciones, vídeo, subtítulos y capítulos
 
-Para Ubuntu 26.04 y posteriores. Para Ubuntu 24.04 y Debian: https://george0884.github.io/Plaython/#instalar
+Para Ubuntu 24.04, 26.04 y 26.10. Para Debian: https://george0884.github.io/Plaython/#instalar
 
 Instalar: sudo add-apt-repository ppa:theonex/plaython && sudo apt install plaython
 
