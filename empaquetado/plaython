@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -I
+import sys
+
+sys.dont_write_bytecode = True  # si lo abre root, que no deje restos al desinstalar
+sys.path[:0] = ["@LIB@", "@LIB@/vendor"]
+from plaython.__main__ import main
+
+sys.exit(main())

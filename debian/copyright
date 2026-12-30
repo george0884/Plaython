@@ -1,0 +1,28 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Plaython
+Source: https://github.com/george0884/Plaython
+
+Files: *
+Copyright: 2026 george0884
+License: GPL-3
+ En los sistemas Debian el texto completo está en
+ /usr/share/common-licenses/GPL-3.
+
+Files: vendor/PySide6/* vendor/shiboken6/*
+Copyright: The Qt Company Ltd.
+License: LGPL-3
+ Código fuente: https://code.qt.io/cgit/pyside/pyside-setup.git
+ En los sistemas Debian el texto completo está en
+ /usr/share/common-licenses/LGPL-3.
+
+Files: vendor/mpv.py
+Copyright: 2017-2024 Sebastian Götte <code@jaseg.net>
+License: GPL-2+ or LGPL-2.1+
+ En los sistemas Debian los textos completos están en
+ /usr/share/common-licenses/GPL-2 y /usr/share/common-licenses/LGPL-2.1.
+
+Files: vendor/mutagen/*
+Copyright: The Mutagen Authors
+License: GPL-2+
+ En los sistemas Debian el texto completo está en
+ /usr/share/common-licenses/GPL-2.

@@ -1,0 +1,258 @@
+name: Publicar versión
+
+# Se corre a mano al cerrar una versión (Actions → Publicar versión → Run workflow), con la versión nueva ya en main
+# (ver empaquetado/LEEME.md). Arma los paquetes, los prueba en sistemas limpios y, si todo pasa:
+#   1. Crea la etiqueta vX.Y.Z y el Release con el .deb, la AppImage y el paquete de Arch
+#   2. Publica en GitHub Pages la web y el repositorio apt firmado: https://george0884.github.io/Plaython
+# En los PR que tocan los paquetes solo se arma y se prueba.
+#
+# Una sola vez: el repositorio público, Settings → Pages → Source: "GitHub Actions" y el secreto APT_GPG_KEY.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/publicar-version.yml
+      - debian/**
+      - empaquetado/**
+      - Makefile
+      - plaython/__init__.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-version-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  revisar:
+    name: Revisar el código
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Versión, notas y clave
+        id: version
+        env:
+          APT_GPG_KEY: ${{ secrets.APT_GPG_KEY }}
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' plaython/__init__.py)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          grep -q "^## \[$version\] — " CHANGELOG.md || { echo "::error::Falta la entrada de $version en CHANGELOG.md"; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Se publica solo desde main"; exit 1; }
+            [ -n "$APT_GPG_KEY" ] || { echo "::error::Falta el secreto APT_GPG_KEY (ver empaquetado/LEEME.md)"; exit 1; }
+          fi
+      - name: Pruebas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libmpv2 xvfb ffmpeg libegl1 libgl1 libxcb-cursor0 libxkbcommon-x11-0 \
+            libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 > /dev/null
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -e ".[dev]"
+          .venv/bin/ruff check .
+          xvfb-run -a .venv/bin/pytest -q
+
+  deb:
+    name: Armar el .deb y el repositorio
+    runs-on: ubuntu-24.04
+    outputs:
+      firmado: ${{ steps.clave.outputs.firmado }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Armar el .deb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential debhelper apt-utils gnupg gpgv python3-pip > /dev/null
+          bash empaquetado/armar-deb.sh salida
+      - name: Clave que firma
+        id: clave
+        env:
+          APT_GPG_KEY: ${{ secrets.APT_GPG_KEY }}
+        run: |
+          if [ -z "$APT_GPG_KEY" ]; then
+            echo "firmado=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Falta el secreto APT_GPG_KEY: el repositorio se arma sin firmar y no se publica"
+            exit 0
+          fi
+          # Acepta la clave en texto (-----BEGIN PGP...) o en base64 (una sola línea, más fácil de copiar)
+          if printf '%s' "$APT_GPG_KEY" | grep -q 'BEGIN PGP'; then
+            printf '%s\n' "$APT_GPG_KEY" | gpg --batch --import
+          else
+            printf '%s' "$APT_GPG_KEY" | base64 -d | gpg --batch --import
+          fi
+          echo "huella=$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" {print $10; exit}')" >> "$GITHUB_OUTPUT"
+          echo "firmado=true" >> "$GITHUB_OUTPUT"
+      - name: Armar el repositorio y la web
+        env:
+          REPO_CLAVE: ${{ steps.clave.outputs.huella }}
+          REPO_CLAVE_FRASE: ${{ secrets.APT_GPG_FRASE }}
+        run: bash empaquetado/armar-repo-debian.sh salida/*.deb sitio
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb
+          path: salida
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sitio
+          path: sitio
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.clave.outputs.firmado == 'true'
+        with:
+          path: sitio
+
+  probar-deb:
+    name: Instalar en ${{ matrix.imagen }}
+    needs: deb
+    runs-on: ubuntu-latest
+    container: ${{ matrix.imagen }}
+    strategy:
+      fail-fast: false
+      matrix:
+        imagen: ["debian:12", "debian:13", "ubuntu:24.04", "ubuntu:26.04"]
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: sitio
+          path: /srv/repo
+      - name: Agregar el repositorio e instalar con apt
+        env:
+          FIRMADO: ${{ needs.deb.outputs.firmado }}
+        run: |
+          chmod -R a+rX /srv/repo
+          if [ "$FIRMADO" = true ]; then
+            install -d -m 0755 /etc/apt/keyrings
+            cp /srv/repo/plaython.gpg /etc/apt/keyrings/
+            sed 's|^URIs: .*|URIs: file:///srv/repo|' /srv/repo/plaython.sources > /etc/apt/sources.list.d/plaython.sources
+          else
+            echo "deb [trusted=yes] file:///srv/repo stable main" > /etc/apt/sources.list.d/plaython.list
+          fi
+          for i in 1 2 3; do apt-get update -qq && break; sleep 20; done
+          apt-get install -y plaython xvfb xauth > /dev/null
+          apt-cache policy plaython
+      - name: Abre
+        run: bash empaquetado/probar.sh plaython
+      - name: Se quita limpio
+        run: |
+          apt-get purge -y plaython > /dev/null
+          test ! -e /usr/lib/plaython
+
+  appimage:
+    name: AppImage
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Armar
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-venv python3-pip binutils file libmpv2 zsync xvfb libegl1 libgl1 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xkb1 \
+            libxkbcommon-x11-0 > /dev/null
+          bash empaquetado/armar-appimage.sh salida
+      - name: Abre en Ubuntu
+        run: bash empaquetado/probar.sh salida/*.AppImage --appimage-extract-and-run
+      - name: Abre en Fedora, sin mpv ni Qt instalados
+        run: |
+          docker run --rm -v "$PWD:/plaython:ro" fedora:latest bash -euc '
+            dnf install -y -q xorg-x11-server-Xvfb xauth python3 findutils mesa-libGL mesa-libEGL mesa-libgbm \
+              mesa-dri-drivers libwayland-client libwayland-egl libX11 libX11-xcb libxcb fontconfig freetype harfbuzz \
+              alsa-lib libdrm dejavu-sans-fonts > /dev/null
+            bash /plaython/empaquetado/probar.sh /plaython/salida/*.AppImage --appimage-extract-and-run'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appimage
+          path: salida
+
+  arch:
+    name: Paquete de Arch
+    needs: revisar
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.revisar.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Armar en un Arch limpio
+        run: |
+          mkdir arch
+          git archive --format=tar.gz --prefix="plaython-$VERSION/" -o "arch/plaython-$VERSION.tar.gz" HEAD
+          sum=$(sha256sum "arch/plaython-$VERSION.tar.gz" | cut -d' ' -f1)
+          sed -e "s/@VERSION@/$VERSION/" -e "s/@SHA256@/$sum/" empaquetado/arch/PKGBUILD > arch/PKGBUILD
+          # makepkg no corre como root: lo hace un usuario aparte. Las dependencias se comprueban al instalarlo
+          docker run --rm -v "$PWD/arch:/build" archlinux:latest bash -euc '
+            pacman -Syu --noconfirm --needed base-devel > /dev/null
+            useradd -m armador
+            chown -R armador /build
+            su armador -c "cd /build && makepkg --noconfirm --nodeps"'
+      - name: Instalar y abrir en otro Arch limpio
+        run: |
+          docker run --rm -v "$PWD:/plaython:ro" archlinux:latest bash -euc '
+            pacman -Syu --noconfirm xorg-server-xvfb xorg-xauth ttf-dejavu mesa > /dev/null
+            pacman -U --noconfirm /plaython/arch/plaython-*-any.pkg.tar.zst > /dev/null
+            bash /plaython/empaquetado/probar.sh plaython
+            pacman -R --noconfirm plaython > /dev/null
+            test ! -e /usr/lib/plaython'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arch
+          path: |
+            arch/PKGBUILD
+            arch/*.tar.gz
+            arch/*.pkg.tar.zst
+
+  release:
+    name: Etiqueta y Release
+    needs: [revisar, deb, probar-deb, appimage, arch]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.revisar.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "{deb,appimage,arch}"
+          merge-multiple: true
+          path: paquetes
+      - name: Publicar
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "ℹ El Release v$VERSION ya existe: no se toca" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## / { exit }
+            on { print }
+          ' CHANGELOG.md > notas.md
+          {
+            echo
+            echo "---"
+            echo "**Instalar:** Debian y Ubuntu: [repositorio apt](https://george0884.github.io/Plaython/#instalar), que se"
+            echo "actualiza con el sistema · Arch: \`.pkg.tar.zst\` · Otras: \`.AppImage\` (dale permiso de ejecución y ábrela)."
+          } >> notas.md
+          cd paquetes
+          sha256sum *.deb *.AppImage *.pkg.tar.zst > SHA256SUMS
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Plaython $VERSION" --notes-file ../notas.md \
+            *.deb *.AppImage *.zsync *.pkg.tar.zst *.tar.gz PKGBUILD SHA256SUMS
+
+  publicar:
+    name: Web y repositorio apt
+    needs: [deb, release]
+    if: needs.deb.outputs.firmado == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5

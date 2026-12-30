@@ -51,6 +51,35 @@ las herramientas de vídeo de VLC.
 
 ## Instalación
 
+### Debian, Ubuntu y derivadas
+
+Desde Debian 12 y Ubuntu 24.04 (también Kubuntu, Linux Mint 22, Pop!_OS, KDE neon...), en equipos de 64 bits (x86_64):
+
+```bash
+sudo apt update && sudo apt install -y curl
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://george0884.github.io/Plaython/plaython.gpg | sudo tee /etc/apt/keyrings/plaython.gpg > /dev/null
+curl -fsSL https://george0884.github.io/Plaython/plaython.sources | sudo tee /etc/apt/sources.list.d/plaython.sources > /dev/null
+sudo apt update && sudo apt install plaython
+```
+
+Las versiones nuevas llegan solas con las actualizaciones del sistema (Discover, Actualización de software o `apt`).
+Si antes lo instalaste con `./install.sh`, quita esa copia con `./install.sh --uninstall`: tendría prioridad sobre esta.
+La biblioteca y los ajustes se conservan.
+
+### Otras distribuciones
+
+En la [última versión publicada](https://github.com/george0884/Plaython/releases/latest):
+
+- **AppImage**, para cualquier distribución reciente (glibc 2.39 o posterior: Fedora 40, openSUSE Tumbleweed...). Dale
+  permiso de ejecución (`chmod +x Plaython-*.AppImage`) y ábrela.
+- **Arch** y derivadas: baja el `.pkg.tar.zst` e instálalo con `sudo pacman -U plaython-*.pkg.tar.zst`.
+
+En estas, el programa avisa cuando hay una versión nueva; se apaga en **Ayuda → Avisar de versiones nuevas**. Para
+saberlo pregunta a GitHub una vez al día, sin enviar ningún dato tuyo.
+
+### Desde el código
+
 Para Debian 12, Ubuntu 24.04, Arch, Fedora, sus derivados y versiones
 posteriores:
 
@@ -122,11 +151,16 @@ python3 -m venv .venv
 xvfb-run -a .venv/bin/pytest
 ```
 
+Cómo se arman y publican los paquetes: [empaquetado/LEEME.md](empaquetado/LEEME.md).
+
 La web está en `docs/`, sin dependencias ni compilación. Para verla en local:
 `python3 -m http.server -d docs`.
 
 ## Licencia
 
 [GPL-3.0](LICENSE) © george0884
+
+Puedes usarlo, estudiarlo, cambiarlo y compartirlo. Si compartes una versión modificada, la licencia te pide conservar
+el aviso de autoría, decir que la cambiaste y cuándo, y publicar su código con la misma licencia.
 
 Las tipografías de la web, Unbounded y Onest, usan la SIL Open Font License.

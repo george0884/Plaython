@@ -85,6 +85,7 @@ def main() -> int:
     else:
         window.restore_session()
     window.start_scan()
+    window.check_updates()
     return app.exec()
 
 

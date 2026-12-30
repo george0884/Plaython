@@ -3,6 +3,7 @@
 import html
 import json
 import os
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -33,7 +34,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import __version__, covers
+from . import __version__, covers, updates
 from .desktop import Desktop
 from .dialogs import AdjustDialog, EqualizerDialog, FoldersDialog, TagDialog
 from .engine import PASSTHROUGH, SURROUND, VISUALIZATIONS, Engine
@@ -127,6 +128,18 @@ class CoverThread(QThread):
             self.found.emit(self.track["path"])
 
 
+class UpdateThread(QThread):
+    """Pregunta por la última versión publicada sin congelar la ventana."""
+
+    checked = Signal(str)  # vacío si no se pudo saber
+
+    def run(self) -> None:
+        try:
+            self.checked.emit(updates.latest())
+        except (OSError, ValueError):
+            self.checked.emit("")
+
+
 class MainWindow(QMainWindow):
     def __init__(self, library: Library, settings: QSettings, **engine_options):
         super().__init__()
@@ -138,6 +151,7 @@ class MainWindow(QMainWindow):
         self._scan: ScanThread | None = None
         self._cover_thread: CoverThread | None = None
         self._cover_wanted: dict | None = None
+        self._update_thread: UpdateThread | None = None
         self.online_covers = settings.value("online_covers", True, type=bool)
         self.cover_folder = os.path.join(
             QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation), "covers"
@@ -268,6 +282,7 @@ class MainWindow(QMainWindow):
         self.version_label = QLabel(f"Plaython {__version__}")
         self.version_label.setObjectName("version")
         self.version_label.setToolTip("Versión de Plaython")
+        self.version_label.setOpenExternalLinks(True)
         left = QWidget()
         side = QVBoxLayout(left)
         side.setContentsMargins(0, 0, 0, 0)
@@ -531,6 +546,11 @@ class MainWindow(QMainWindow):
         self.addAction(leave)
 
         menu = bar.addMenu("A&yuda")
+        if updates.channel() != "apt":  # con apt avisa y actualiza el propio sistema
+            self._action(menu, "Buscar actualizaciones", lambda: self.check_updates(asked=True))
+            notify = self._action(menu, "Avisar de versiones nuevas", self.set_update_notices, checkable=True)
+            notify.setChecked(self.settings.value("update_notices", True, type=bool))
+            menu.addSeparator()
         self._action(menu, "Acerca de Plaython", self.about)
 
     def _connect(self) -> None:
@@ -1406,6 +1426,41 @@ class MainWindow(QMainWindow):
             self._enter_pressed = event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
         return super().eventFilter(watched, event)
 
+    def set_update_notices(self, on: bool) -> None:
+        self.settings.setValue("update_notices", on)
+
+    def check_updates(self, asked: bool = False) -> None:
+        """Busca una versión nueva: al pedirlo, o sola una vez al día."""
+        if self._update_thread and self._update_thread.isRunning():
+            return
+        if not asked:
+            recent = time.time() - float(self.settings.value("update_checked", 0)) < 24 * 3600
+            if updates.channel() == "apt" or not self.settings.value("update_notices", True, type=bool):
+                return
+            if recent:  # sin conectarse otra vez, recuerda lo que ya se sabía
+                self._show_update(self.settings.value("update_found", ""))
+                return
+        self._update_thread = UpdateThread(self)
+        self._update_thread.checked.connect(lambda version: self._on_update_checked(version, asked))
+        self._update_thread.start()
+
+    def _on_update_checked(self, version: str, asked: bool) -> None:
+        if version:
+            self.settings.setValue("update_checked", time.time())
+            self.settings.setValue("update_found", version)
+            self._show_update(version)
+        if asked and not version:
+            self.statusBar().showMessage("No se pudo comprobar si hay una versión nueva", 6000)
+        elif asked and not updates.newer(version):
+            self.statusBar().showMessage(f"Tienes la última versión ({__version__})", 6000)
+
+    def _show_update(self, version: str) -> None:
+        if updates.newer(version):
+            self.version_label.setText(
+                f'Plaython {__version__}<br><a style="color:{theme["accent"]}" href="{updates.DOWNLOADS}">'
+                f"Hay una versión nueva: {html.escape(version)}</a>"
+            )
+
     def about(self) -> None:
         QMessageBox.about(
             self,
@@ -1466,6 +1521,9 @@ class MainWindow(QMainWindow):
             self._cover_thread.found.disconnect()
             self._cover_thread.finished.disconnect()
             self._cover_thread.wait()
+        if self._update_thread:
+            self._update_thread.checked.disconnect()
+            self._update_thread.wait()
         if self._scan:
             self._scan.finished.disconnect()
             self._scan.requestInterruption()
