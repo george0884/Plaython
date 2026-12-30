@@ -29,6 +29,10 @@ las herramientas de vídeo de VLC.
 - Reproducción sin pausas entre pistas
 - Fundido entre canciones, de 2 a 12 segundos
 - Ecualizador de 10 bandas con ajustes predefinidos
+- Sonido envolvente: altavoces virtuales con auriculares, o salida 5.1 y 7.1 también para el estéreo
+- Detecta y muestra los canales de cada pista: mono, estéreo, 2.1, 5.1, 7.1…
+- Formato, calidad, bits, muestreo y bitrate en pequeño bajo el título
+- Dolby Digital, Dolby Digital Plus, TrueHD y DTS, decodificados o directos al receptor
 - Cinco visualizaciones: barras, barras clásicas (bloques de colores y topes que bajan, como en los 90), espectro, ondas y osciloscopio
 - Cola que se reordena arrastrando, aleatorio y repetición
 - Radio y otros flujos por URL
@@ -84,6 +88,21 @@ plaython cancion.mp3 ~/Vídeos     # archivos, carpetas, listas M3U o URL
 | `Ctrl+I` | Imagen, subtítulos y sincronía |
 | `Ctrl+3` | Modo compacto |
 | `Ctrl+F` | Buscar |
+
+## Ecualizador, envolvente y Dolby
+
+Están en el menú **Sonido**. El ecualizador también se abre con el botón que hay junto al volumen.
+
+- **Sonido envolvente → Auriculares** coloca altavoces virtuales alrededor. **Altavoces 5.1** y **7.1** reparten el
+  estéreo entre todos los altavoces; lo que ya viene en varios canales suena tal cual.
+- **Dolby y DTS → Decodificar en Plaython** vale para cualquier equipo. De Dolby Atmos suenan sus canales normales,
+  sin los objetos de altura: no hay decodificador libre que los interprete.
+- **Dolby y DTS → Directo al receptor** manda la señal intacta a una barra o un receptor, que es quien puede
+  reproducir Atmos completo por HDMI. En ese caso el volumen, el ecualizador y el envolvente se ajustan allí, y no hay
+  fundido. La salida HDMI u óptica debe ser la predeterminada del sistema y tener activados esos formatos (en
+  PulseAudio y PipeWire, con `pavucontrol`, en **Dispositivos de salida → Avanzado**).
+
+**Ver → Información del archivo** muestra el formato, los canales y lo que sale hacia los altavoces.
 
 ## Carátulas de internet
 

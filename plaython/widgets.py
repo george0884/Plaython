@@ -23,6 +23,8 @@ QTreeWidget, QListWidget, QTableView { background: @panel; border: none; outline
     alternate-background-color: @stripe; selection-background-color: @select; selection-color: @seltext; }
 QTreeWidget::item { padding: 5px 2px; }
 QLabel#version { background: @panel; color: @muted; font-size: 8pt; padding: 4px 10px 6px; }
+QLabel#sound { color: @accent; border: 1px solid @accent; border-radius: 4px; font-size: 7pt; padding: 0 4px; }
+QLabel#quality { color: @muted; font-size: 7pt; }
 QTreeWidget::item:selected, QListWidget::item:selected { background: @select; color: @seltext; }
 QHeaderView::section { background: @raised; color: @muted; border: none; padding: 6px; }
 QLineEdit, QComboBox { background: @raised; border: 1px solid @line; border-radius: 5px; padding: 5px 8px; }

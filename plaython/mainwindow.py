@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
 from . import __version__, covers
 from .desktop import Desktop
 from .dialogs import AdjustDialog, EqualizerDialog, FoldersDialog, TagDialog
-from .engine import VISUALIZATIONS, Engine
+from .engine import PASSTHROUGH, SURROUND, VISUALIZATIONS, Engine
 from .library import Library, fold
 from .media import (
     MEDIA_EXTS,
@@ -46,6 +46,7 @@ from .media import (
     format_time,
     is_url,
     read_cover,
+    read_quality,
     to_path,
 )
 from .player import Player
@@ -79,6 +80,17 @@ VIEW_NAMES = {
     "recent": "Añadidas recientemente",
 }
 UNKNOWN = "(Desconocido)"
+SURROUND_NAMES = {
+    "No": "",
+    "Auriculares (altavoces virtuales)": "headphones",
+    "Altavoces 5.1": "5.1",
+    "Altavoces 7.1": "7.1",
+}
+PASSTHROUGH_NAMES = {
+    "Decodificar en Plaython": "",
+    "Directo al receptor por HDMI (con Atmos)": "hdmi",
+    "Directo al receptor por cable óptico": "optical",
+}
 CROSSFADES = {"No (sin pausas)": 0, **{f"{seconds} segundos": seconds for seconds in (2, 4, 6, 8, 12)}}
 SLEEP = {"No": 0, "Al acabar la pista": -1, "15 minutos": 15, "30 minutos": 30, "1 hora": 60, "2 horas": 120}
 
@@ -299,6 +311,13 @@ class MainWindow(QMainWindow):
         self.info = QLabel()
         self.info.setTextFormat(Qt.TextFormat.PlainText)
         self.info.setMinimumWidth(60)
+        self.sound_label = QLabel(objectName="sound")
+        self.sound_label.setToolTip("Canales de sonido que trae la pista")
+        self.sound_label.hide()
+        self.quality_label = QLabel(objectName="quality")
+        self.quality_label.setMinimumWidth(1)  # en una ventana estrecha se recorta en vez de empujar
+        self.quality_label.hide()
+        self._file_quality = (0, 0)
 
         self.shuffle_button = tool_button("shuffle", "Aleatorio")
         self.previous_button = tool_button("previous", "Anterior", 24)
@@ -311,7 +330,7 @@ class MainWindow(QMainWindow):
         self.volume.setRange(0, 100)
         self.volume.setFixedWidth(100)
         self.volume.setAccessibleName("Volumen")
-        self.equalizer_button = tool_button("equalizer", "Ecualizador")
+        self.equalizer_button = tool_button("equalizer", "Ecualizador (Ctrl+E)")
         self.visualization_button = tool_button("visualization", "Visualización: ninguna (Ctrl+K)")
         self.queue_button = tool_button("queue", "Mostrar la cola")
         self.mini_button = tool_button("mini", "Modo compacto")
@@ -321,7 +340,17 @@ class MainWindow(QMainWindow):
         side = QHBoxLayout(left)
         side.setContentsMargins(0, 0, 0, 0)
         side.addWidget(self.thumb)
-        side.addWidget(self.info, 1)
+        quality = QHBoxLayout()
+        quality.setSpacing(6)
+        quality.addWidget(self.sound_label)
+        quality.addWidget(self.quality_label, 1)
+        texts = QVBoxLayout()
+        texts.setSpacing(2)
+        texts.addStretch()
+        texts.addWidget(self.info)
+        texts.addLayout(quality)
+        texts.addStretch()
+        side.addLayout(texts, 1)
         side = QHBoxLayout(right)
         side.setContentsMargins(0, 0, 0, 0)
         side.addStretch()
@@ -415,7 +444,17 @@ class MainWindow(QMainWindow):
         self._choices(menu.addMenu("Fundido entre canciones"), CROSSFADES, self.player.crossfade, self.set_crossfade)
         self._action(menu, "Repetir tramo A-B", self.cycle_ab_loop, "Ctrl+R")
         self.sleep_actions = self._choices(menu.addMenu("Apagado automático"), SLEEP, 0, self.set_sleep)
+
+        menu = bar.addMenu("&Sonido")
         self._action(menu, "Ecualizador…", self.show_equalizer, "Ctrl+E")
+        saved = self.settings.value("surround", "")
+        saved = saved if saved in SURROUND else ""
+        self.engine.set_surround(saved)
+        self._choices(menu.addMenu("Sonido envolvente"), SURROUND_NAMES, saved, self.set_surround)
+        saved = self.settings.value("passthrough", "")
+        saved = saved if saved in PASSTHROUGH else ""
+        self.engine.set_passthrough(saved)
+        self._choices(menu.addMenu("Dolby y DTS"), PASSTHROUGH_NAMES, saved, self.set_passthrough)
 
         menu = bar.addMenu("&Vídeo")
         self.audio_menu = menu.addMenu("Pista de audio")
@@ -501,6 +540,7 @@ class MainWindow(QMainWindow):
         self.engine.position_changed.connect(self._on_position)
         self.engine.duration_changed.connect(self._on_duration)
         self.engine.loaded.connect(self._on_loaded)
+        self.engine.tracks_changed.connect(self._show_sound_format)
         self.player.track_changed.connect(self._on_track)
         self.player.state_changed.connect(self._on_state)
         self.player.queue_changed.connect(self._fill_queue)
@@ -958,6 +998,7 @@ class MainWindow(QMainWindow):
             self.show_now_playing()
 
     def _show_info(self, track: dict | None) -> None:
+        self._file_quality = read_quality(track["path"]) if track else (0, 0)
         cover = read_cover(track["path"]) if track else None
         if track and not cover and self.online_covers:
             cover = covers.cached(self.cover_folder, track)
@@ -1002,11 +1043,24 @@ class MainWindow(QMainWindow):
             self.seek.setValue(0)
             self.elapsed.setText("0:00")
             self._show_surface()
+            self._show_sound_format()
+
+    def _show_sound_format(self) -> None:
+        text = self.engine.sound_format() if self.player.active else ""
+        self.sound_label.setText(text)
+        self.sound_label.setVisible(bool(text))
+        quality = self.engine.quality(*self._file_quality) if text else ""
+        self.quality_label.setText(quality)
+        self.quality_label.setToolTip(quality)
+        self.quality_label.setVisible(bool(quality))
 
     def _on_position(self, position: float) -> None:
         if self.player.active and not self.seek.isSliderDown():
             self.seek.setValue(int(position * 1000))
             self.elapsed.setText(format_time(position))
+        # Si el archivo no declara su tasa, mpv tarda un momento en medirla.
+        if self.quality_label.isVisible() and "kb/s" not in self.quality_label.text():
+            self._show_sound_format()
 
     def _on_duration(self, duration: float) -> None:
         if self.player.active:
@@ -1123,6 +1177,18 @@ class MainWindow(QMainWindow):
     def set_crossfade(self, seconds: int) -> None:
         self.player.crossfade = seconds
         self.settings.setValue("crossfade", seconds)
+
+    def set_surround(self, mode: str) -> None:
+        self.engine.set_surround(mode)
+        self.settings.setValue("surround", mode)
+
+    def set_passthrough(self, mode: str) -> None:
+        self.engine.set_passthrough(mode)
+        self.settings.setValue("passthrough", mode)
+        if mode:
+            self.statusBar().showMessage(
+                "Con Dolby y DTS directos, el volumen, el ecualizador y el envolvente se ajustan en el receptor", 8000
+            )
 
     def cycle_ab_loop(self) -> None:
         if self.player.active:

@@ -9,7 +9,8 @@ import mutagen
 from mutagen.flac import Picture
 
 AUDIO_EXTS = frozenset(
-    ".mp3 .flac .ogg .oga .opus .m4a .m4b .aac .wav .wma .aiff .aif .ape .wv .mpc .mka .ac3 .dts .mid".split()
+    ".mp3 .flac .ogg .oga .opus .m4a .m4b .aac .wav .wma .aiff .aif .ape .wv .mpc .mka .mid"
+    " .ac3 .eac3 .ec3 .thd .dts".split()
 )
 VIDEO_EXTS = frozenset(
     ".mp4 .mkv .avi .webm .mov .wmv .flv .mpg .mpeg .m4v .ts .m2ts .vob .ogv .3gp .divx .asf .rmvb".split()
@@ -130,6 +131,17 @@ def write_tags(path: str, values: dict[str, str]) -> None:
         elif name in info:
             del info[name]
     info.save()
+
+
+def read_quality(path: str) -> tuple[int, int]:
+    """Tasa media en bits por segundo y bits por muestra; 0 en lo que no se sepa."""
+    if is_url(path):
+        return 0, 0
+    try:
+        info = mutagen.File(path).info
+    except Exception:  # dañado, sin permiso o de un tipo que mutagen no conoce
+        return 0, 0
+    return int(getattr(info, "bitrate", 0) or 0), int(getattr(info, "bits_per_sample", 0) or 0)
 
 
 def read_cover(path: str) -> bytes | None:
