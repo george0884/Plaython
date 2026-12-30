@@ -25,7 +25,7 @@ las herramientas de vídeo de VLC.
 - Reproducción sin pausas entre pistas
 - Fundido entre canciones, de 2 a 12 segundos
 - Ecualizador de 10 bandas con ajustes predefinidos
-- Cuatro visualizaciones: barras, espectro, ondas y osciloscopio
+- Cinco visualizaciones: barras, barras clásicas (bloques de colores y topes que bajan, como en los 90), espectro, ondas y osciloscopio
 - Cola que se reordena arrastrando, aleatorio y repetición
 - Radio y otros flujos por URL
 
@@ -76,7 +76,7 @@ plaython cancion.mp3 ~/Vídeos     # archivos, carpetas, listas M3U o URL
 | `,` `.` | Fotograma anterior y siguiente |
 | `Ctrl+R` | Marcar y repetir un tramo A-B |
 | `Ctrl+E` | Ecualizador |
-| `Ctrl+K` | Siguiente visualización (barras, espectro, ondas, osciloscopio o carátula) |
+| `Ctrl+K` | Siguiente visualización (barras, barras clásicas, espectro, ondas, osciloscopio o carátula) |
 | `Ctrl+I` | Imagen, subtítulos y sincronía |
 | `Ctrl+3` | Modo compacto |
 | `Ctrl+F` | Buscar |
