@@ -438,16 +438,17 @@ for (const button of document.querySelectorAll("[data-theme-name]")) {
   button.addEventListener("click", () => setTheme(button.dataset.themeName));
 }
 
-$("copy").addEventListener("click", async () => {
+document.querySelectorAll("[data-copy]").forEach((button) => button.addEventListener("click", async () => {
+  const command = button.parentElement.querySelector("code");
   try {
-    await navigator.clipboard.writeText($("command").textContent);
-    $("copy").textContent = "Copiado";
+    await navigator.clipboard.writeText(command.textContent);
+    button.textContent = "Copiado";
   } catch {
-    getSelection().selectAllChildren($("command")); // sin permiso: lo deja seleccionado
-    $("copy").textContent = "Pulsa Ctrl+C";
+    getSelection().selectAllChildren(command); // sin permiso: lo deja seleccionado
+    button.textContent = "Pulsa Ctrl+C";
   }
-  setTimeout(() => { $("copy").textContent = "Copiar"; }, 2000);
-});
+  setTimeout(() => { button.textContent = "Copiar"; }, 2000);
+}));
 
 addEventListener("resize", () => { drawWaves(); requestDraw(); });
 let saved = null;

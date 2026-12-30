@@ -26,6 +26,7 @@ un solo programa.
 | Sistema | Cómo | Versiones nuevas |
 | --- | --- | --- |
 | Debian 12+, Ubuntu 24.04+ y derivadas | [Repositorio apt](#debian-ubuntu-y-derivadas) | Con las actualizaciones del sistema |
+| Ubuntu 26.04+ y derivadas | [PPA de Launchpad](#ubuntu-2604-o-posterior-ppa) | Con las actualizaciones del sistema |
 | Fedora, openSUSE y otras | [AppImage](#otras-distribuciones) | Avisa el programa |
 | Arch y derivadas | [Paquete `.pkg.tar.zst`](#otras-distribuciones) | Avisa el programa |
 | Cualquiera de ellas | [Desde el código](#desde-el-código) | Con `git pull` |
@@ -45,6 +46,18 @@ sudo apt update && sudo apt install plaython
 Las versiones nuevas llegan solas con las actualizaciones del sistema (Discover, Actualización de software o `apt`).
 Si antes lo instalaste con `./install.sh`, quita esa copia con `./install.sh --uninstall`: tendría prioridad sobre esta.
 La biblioteca y los ajustes se conservan.
+
+### Ubuntu 26.04 o posterior: PPA
+
+Otra forma, más corta, con el [PPA de Launchpad](https://launchpad.net/~theonex/+archive/ubuntu/plaython). Usa el Qt de
+los repositorios de Ubuntu, en lugar de traer el suyo:
+
+```bash
+sudo add-apt-repository ppa:theonex/plaython
+sudo apt install plaython
+```
+
+Elige una de las dos. En Ubuntu 24.04 y Debian, el repositorio de arriba.
 
 ### Otras distribuciones
 
@@ -83,8 +96,8 @@ busca en internet.
 **Música.** MP3, FLAC, OGG, Opus, M4A, WMA, WAV y casi cualquier otro formato, además de radios por URL. Sin pausas
 entre pistas, o con fundido de 2 a 12 segundos. La cola se ordena arrastrando.
 
-**Sonido.** Ecualizador de 31 bandas con curva y ajustes propios, envolvente para auriculares, 5.1 y 7.1, y Dolby y DTS decodificados o directos al
-receptor. Bajo el título se ven el formato, la calidad, el bitrate y los canales de cada pista.
+**Sonido.** Ecualizador de 31 bandas con curva y ajustes propios, envolvente para auriculares, 5.1 y 7.1, y Dolby y DTS
+decodificados o directos al receptor. Bajo el título se ven el formato, la calidad, el bitrate y los canales de cada pista.
 
 **Vídeo.** MP4, MKV, AVI, WebM, MOV, WMV y más, con aceleración por hardware. Subtítulos, pistas de audio, capítulos,
 ajustes de imagen, avance por fotogramas y capturas.
@@ -130,16 +143,18 @@ que sea siempre el que los abra, marca ahí mismo la casilla de recordar la elec
 
 ## Ecualizador, envolvente y Dolby
 
-Están en el menú **Sonido**. El ecualizador también se abre con el botón que hay junto al volumen.
+Tienen botones junto al volumen: **EQ** abre el ecualizador, y **Surround**, **Dolby** y **DTS**, sus opciones. Se
+iluminan cuando están activados; Dolby y DTS se rellenan de color cuando la pista que suena los trae. También están en el
+menú **Sonido**.
 
 - **Ecualizador**: 31 bandas de tercio de octava, o 15 y 10 si prefieres algo más simple. Mueve los controles o arrastra
   sobre la curva para dibujarla; con doble clic, una banda vuelve a cero. **Guardar…** conserva tu curva con un nombre y
   **Evitar distorsión** baja el volumen justo lo que la curva sube.
 - **Sonido envolvente → Auriculares** coloca altavoces virtuales alrededor. **Altavoces 5.1** y **7.1** reparten el
   estéreo entre todos los altavoces; lo que ya viene en varios canales suena tal cual.
-- **Dolby y DTS → Decodificar en Plaython** vale para cualquier equipo. De Dolby Atmos suenan sus canales normales,
+- **Dolby** y **DTS → Decodificar en Plaython** vale para cualquier equipo. De Dolby Atmos suenan sus canales normales,
   sin los objetos de altura: no hay decodificador libre que los interprete.
-- **Dolby y DTS → Directo al receptor** manda la señal intacta a una barra o un receptor, que es quien puede
+- **Dolby** y **DTS → Directo al receptor** manda la señal intacta a una barra o un receptor, que es quien puede
   reproducir Atmos completo por HDMI. En ese caso el volumen, el ecualizador y el envolvente se ajustan allí, y no hay
   fundido. La salida HDMI u óptica debe ser la predeterminada del sistema y tener activados esos formatos (en
   PulseAudio y PipeWire, con `pavucontrol`, en **Dispositivos de salida → Avanzado**).
@@ -149,8 +164,9 @@ Están en el menú **Sonido**. El ecualizador también se abre con el botón que
 ## Carátulas de internet
 
 Si una canción no trae carátula, ni dentro del archivo ni como imagen en su carpeta, Plaython la busca por
-artista y álbum (o artista y título) en Deezer y, si no aparece, en iTunes. Solo se envían esos datos; no hace
-falta cuenta. Cada carátula se baja una vez y queda en `~/.cache/plaython/covers`; borrar esa carpeta las
+artista y álbum (o artista y título) en [MusicBrainz](https://musicbrainz.org/) y baja la portada de
+[Cover Art Archive](https://coverartarchive.org/), dos bases libres hechas por la comunidad. Solo se envían esos datos;
+no hace falta cuenta. Cada carátula se baja una vez y queda en `~/.cache/plaython/caratulas`; borrar esa carpeta las
 vuelve a buscar. Se apaga en **Ver → Buscar carátulas en internet**.
 
 ## Desarrollo
@@ -180,6 +196,7 @@ Abre un [aviso en GitHub](https://github.com/george0884/Plaython/issues) o escri
 Puedes usarlo, estudiarlo, cambiarlo y compartirlo. Si compartes una versión modificada, la licencia te pide conservar
 el aviso de autoría, decir que la cambiaste y cuándo, y publicar su código con la misma licencia.
 
-Las tipografías de la web, Unbounded y Onest, usan la SIL Open Font License.
+Los proyectos que usa, sus autores, sus licencias y dónde está su código: [CREDITOS.md](CREDITOS.md). Dolby, DTS y los
+demás nombres son marcas de sus propietarios, sin relación con Plaython.
 
 Hecho en Argentina por [Oldtheone](https://george0884.github.io/).

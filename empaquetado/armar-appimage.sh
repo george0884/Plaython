@@ -58,6 +58,7 @@ cp "$raiz/plaython.desktop" "$raiz/plaython/plaython.svg" AppDir/
 mkdir -p AppDir/usr/share/metainfo
 cp "$raiz/empaquetado/plaython.metainfo.xml" AppDir/usr/share/metainfo/
 ln -s plaython AppDir/AppRun
+bash "$raiz/empaquetado/licencias.sh" AppDir venv vendor "$salida/Plaython-$version-x86_64.fuentes.txt"
 cd "$salida"
 nombre="Plaython-$version-x86_64.AppImage"
 # Con estos datos, AppImageUpdate y Gear Lever también encuentran las versiones nuevas

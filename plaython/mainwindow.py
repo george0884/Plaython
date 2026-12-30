@@ -5,6 +5,7 @@ import json
 import os
 import time
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, Signal
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QSplitter,
     QStackedWidget,
     QTableView,
@@ -63,7 +65,9 @@ from .widgets import (
     VideoWidget,
     cover_pixmap,
     icon,
+    mark_button,
     placeholder_cover,
+    sound_button,
     stylesheet,
     theme,
     tool_button,
@@ -90,10 +94,13 @@ SURROUND_NAMES = {
     "Altavoces 7.1": "7.1",
 }
 PASSTHROUGH_NAMES = {
-    "Decodificar en Plaython": "",
-    "Directo al receptor por HDMI (con Atmos)": "hdmi",
-    "Directo al receptor por cable óptico": "optical",
+    "": "Decodificar en Plaython",
+    "hdmi": "Directo al receptor por HDMI",
+    "optical": "Directo al receptor por cable óptico",
 }
+ATMOS_NAMES = {"hdmi": "Directo al receptor por HDMI (con Atmos)"}
+CREDITS = "https://github.com/george0884/Plaython/blob/main/CREDITOS.md"
+CODEC_FAMILY_NAMES = {"dolby": "Dolby", "dts": "DTS"}
 CROSSFADES = {"No (sin pausas)": 0, **{f"{seconds} segundos": seconds for seconds in (2, 4, 6, 8, 12)}}
 SLEEP = {"No": 0, "Al acabar la pista": -1, "15 minutos": 15, "30 minutos": 30, "1 hora": 60, "2 horas": 120}
 
@@ -154,9 +161,9 @@ class MainWindow(QMainWindow):
         self._cover_wanted: dict | None = None
         self._update_thread: UpdateThread | None = None
         self.online_covers = settings.value("online_covers", True, type=bool)
-        self.cover_folder = os.path.join(
-            QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation), "covers"
-        )
+        cache = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation)
+        self.cover_folder = os.path.join(cache, "caratulas")
+        covers.forget_old(os.path.join(cache, "covers"))
         self._scan_again = False
         self._equalizer: EqualizerDialog | None = None
         self._covers: dict[str, QIcon] = {}
@@ -372,9 +379,13 @@ class MainWindow(QMainWindow):
         self.mute_button = tool_button("volume", "Silenciar")
         self.volume = ClickSlider()
         self.volume.setRange(0, 100)
-        self.volume.setFixedWidth(100)
+        self.volume.setMinimumWidth(60)  # cede sitio para que la ventana quepa en media pantalla
+        self.volume.setMaximumWidth(100)
+        self.volume.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.volume.setAccessibleName("Volumen")
-        self.equalizer_button = tool_button("equalizer", "Ecualizador (Ctrl+E)")
+        self.equalizer_button = sound_button("EQ", "Ecualizador (Ctrl+E)")
+        self.surround_button = sound_button("Surround", "Sonido envolvente")
+        self.codec_buttons = {family: sound_button(name, name) for family, name in CODEC_FAMILY_NAMES.items()}
         self.visualization_button = tool_button("visualization", "Mostrar la visualización")
         self.queue_button = tool_button("queue", "Mostrar la cola")
         self.mini_button = tool_button("mini", "Modo compacto")
@@ -402,13 +413,16 @@ class MainWindow(QMainWindow):
             self.mute_button,
             self.volume,
             self.equalizer_button,
+            self.surround_button,
+            *self.codec_buttons.values(),
             self.visualization_button,
             self.queue_button,
             self.mini_button,
             self.fullscreen_button,
         ):
-            side.addWidget(widget)
-        row = QHBoxLayout()
+            side.addWidget(widget, 1 if widget is self.volume else 0)
+        self._controls = right
+        self._control_row = row = QHBoxLayout()
         row.addWidget(left, 1)
         for widget in (
             self.shuffle_button,
@@ -494,11 +508,26 @@ class MainWindow(QMainWindow):
         saved = self.settings.value("surround", "")
         saved = saved if saved in SURROUND else ""
         self.engine.set_surround(saved)
-        self._choices(menu.addMenu("Sonido envolvente"), SURROUND_NAMES, saved, self.set_surround)
-        saved = self.settings.value("passthrough", "")
-        saved = saved if saved in PASSTHROUGH else ""
-        self.engine.set_passthrough(saved)
-        self._choices(menu.addMenu("Dolby y DTS"), PASSTHROUGH_NAMES, saved, self.set_passthrough)
+        submenu = menu.addMenu("Sonido envolvente")
+        self._choices(submenu, SURROUND_NAMES, saved, self.set_surround)
+        self.surround_button.setMenu(submenu)  # el botón abre el mismo menú
+        self._surround = saved
+        both = self.settings.value("passthrough", "")  # hasta la 0.7 había un solo ajuste para los dos
+        self._passthrough = {}
+        self._codec_notes = {}
+        for family, name in CODEC_FAMILY_NAMES.items():
+            saved = self.settings.value(f"passthrough_{family}", both)
+            self._passthrough[family] = saved = saved if saved in PASSTHROUGH else ""
+            self.engine.set_passthrough(family, saved)
+            submenu = menu.addMenu(name)
+            self._codec_notes[family] = note = submenu.addAction("")
+            note.setEnabled(False)
+            submenu.addSeparator()
+            options = PASSTHROUGH_NAMES | ATMOS_NAMES if family == "dolby" else PASSTHROUGH_NAMES
+            choose = partial(self.set_passthrough, family)
+            self._choices(submenu, {text: mode for mode, text in options.items()}, saved, choose)
+            self.codec_buttons[family].setMenu(submenu)
+        self._mark_sound()
 
         menu = bar.addMenu("&Vídeo")
         self.audio_menu = menu.addMenu("Pista de audio")
@@ -1120,7 +1149,26 @@ class MainWindow(QMainWindow):
             self._show_surface()
             self._show_sound_format()
 
+    def _mark_sound(self) -> None:
+        """Ilumina los botones de sonido según los ajustes y la pista que suena."""
+        on = self._eq["on"] and (any(self._eq["gains"]) or bool(self._eq["preamp"]))
+        mark_button(self.equalizer_button, "set" if on else "", "Ecualizador (Ctrl+E)" + (": activado" if on else ""))
+        name = next(text for text, mode in SURROUND_NAMES.items() if mode == self._surround)
+        mark_button(self.surround_button, "set" if self._surround else "", f"Sonido envolvente: {name.lower()}")
+        active = self.player.active
+        playing = self.engine.codec_family if active else ""
+        for family, button in self.codec_buttons.items():
+            title, mode = CODEC_FAMILY_NAMES[family], self._passthrough[family]
+            if family == playing:
+                note = f"Suena: {self.engine.sound_format()}"
+            else:
+                note = f"La pista que suena no es {title}" if active else "No suena nada"
+            self._codec_notes[family].setText(note)
+            state = "playing" if family == playing else "set" if mode else ""
+            mark_button(button, state, f"{title}: {PASSTHROUGH_NAMES[mode].lower()}\n{note}")
+
     def _show_sound_format(self) -> None:
+        self._mark_sound()
         text = self.engine.sound_format() if self.player.active else ""
         self.sound_label.setText(text)
         self.sound_label.setVisible(bool(text))
@@ -1269,13 +1317,18 @@ class MainWindow(QMainWindow):
     def set_surround(self, mode: str) -> None:
         self.engine.set_surround(mode)
         self.settings.setValue("surround", mode)
+        self._surround = mode
+        self._mark_sound()
 
-    def set_passthrough(self, mode: str) -> None:
-        self.engine.set_passthrough(mode)
-        self.settings.setValue("passthrough", mode)
+    def set_passthrough(self, family: str, mode: str) -> None:
+        self.engine.set_passthrough(family, mode)
+        self.settings.setValue(f"passthrough_{family}", mode)
+        self._passthrough[family] = mode
+        self._mark_sound()
         if mode:
+            name = CODEC_FAMILY_NAMES[family]
             self.statusBar().showMessage(
-                "Con Dolby y DTS directos, el volumen, el ecualizador y el envolvente se ajustan en el receptor", 8000
+                f"Con {name} directo, el volumen, el ecualizador y el envolvente se ajustan en el receptor", 8000
             )
 
     def cycle_ab_loop(self) -> None:
@@ -1317,6 +1370,7 @@ class MainWindow(QMainWindow):
         self._eq = state
         self.engine.set_equalizer(state)
         self.settings.setValue("equalizer", json.dumps(state))
+        self._mark_sound()
 
     # Vídeo
 
@@ -1396,6 +1450,13 @@ class MainWindow(QMainWindow):
             self.transport.hide()
             self.setCursor(Qt.CursorShape.BlankCursor)
 
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        # Los controles van centrados; con menos ancho se corren un poco, para no encoger el volumen
+        left, right = (1, 1) if self.width() > 1400 else (2, 3)
+        self._control_row.setStretch(0, left)
+        self._control_row.setStretch(self._control_row.count() - 1, right)
+
     def toggle_mini(self) -> None:
         self.leave_fullscreen()
         self._mini = not self._mini
@@ -1404,7 +1465,11 @@ class MainWindow(QMainWindow):
             self.showNormal()
         for widget in (self.menuBar(), self.statusBar(), self.splitter):
             widget.setVisible(not self._mini)
+        for button in (self.surround_button, *self.codec_buttons.values()):  # no caben; siguen al salir
+            button.setVisible(not self._mini)
         if self._mini:
+            for widget in (self._controls, self.transport, self.centralWidget(), self):
+                widget.layout().activate()  # sin los botones ocultos cabe en menos ancho: que cuente ya
             height = self.transport.sizeHint().height()
             self.setFixedHeight(height)
             self.resize(720, height)
@@ -1520,7 +1585,12 @@ class MainWindow(QMainWindow):
             self,
             "Acerca de Plaython",
             f"<b>Plaython {__version__}</b><br>Reproductor de música y vídeo de código abierto."
-            "<br><br>© 2026 george0884<br>Licencia GPL-3.0",
+            "<br><br>© 2026 george0884<br>Software libre con licencia GPL-3.0, sin ninguna garantía."
+            "<br><br>Funciona gracias a mpv, FFmpeg, Qt, PySide6, python-mpv y mutagen."
+            "<br>Carátulas de internet: MusicBrainz y Cover Art Archive."
+            f'<br><a style="color:{theme["accent"]}" href="{CREDITS}">Créditos y licencias</a>'
+            "<br><br><small>Dolby, DTS y los demás nombres son marcas de sus propietarios, "
+            "sin relación con este proyecto.</small>",
         )
 
     # Sesión
