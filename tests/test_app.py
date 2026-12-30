@@ -414,15 +414,15 @@ def test_dolby_is_decoded_or_sent_to_the_receiver(make_window, music, dolby):
     wait_for(lambda: window.engine.decks[0].channels == 6)
     assert window.engine.details()["Audio"] == "Dolby Digital Plus"
     assert not window.engine.passthrough and window.engine.mpv["af"]
-    window.set_passthrough("hdmi")  # a mitad de la pista
+    window.set_passthrough("dolby", "hdmi")  # a mitad de la pista
     wait_for(lambda: window.engine.passthrough)
     assert window.engine.mpv.audio_out_params["format"] == "spdif-eac3"
     assert window.sound_label.text() == "Dolby Digital Plus 5.1"
     assert not window.engine.mpv["af"]
     assert window.engine.details()["Canales"].startswith("5.1")
-    window.set_passthrough("optical")  # el cable óptico no admite Dolby Digital Plus
+    window.set_passthrough("dolby", "optical")  # el cable óptico no admite Dolby Digital Plus
     wait_for(lambda: not window.engine.passthrough)
-    window.set_passthrough("hdmi")
+    window.set_passthrough("dolby", "hdmi")
     wait_for(lambda: window.engine.passthrough)
     window.player.next()
     wait_for(lambda: not window.engine.passthrough and window.engine.position > 0)
@@ -538,3 +538,43 @@ def test_the_appimage_offers_to_install_itself_once(make_window, monkeypatch):
     window.settings.setValue("install_asked", "0.0.1")
     window.offer_install()  # esta es más nueva que la instalada
     assert "0.0.1" in window.findChildren(QMessageBox)[0].text()
+
+
+def test_sound_buttons_next_to_the_controls(make_window, music, dolby, tmp_path):
+    dts = str(tmp_path / "pelicula.dts")
+    source = "aevalsrc=0.1*sin(900*t)|0|0|0|0|0:c=5.1(side):d=8:s=48000"
+    command = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, "-c:a", "dca", "-strict", "-2", dts]
+    subprocess.run(command, check=True)
+    window = make_window()
+    codecs = window.codec_buttons
+
+    def states():
+        return [b.property("state") or "" for b in (window.surround_button, codecs["dolby"], codecs["dts"])]
+
+    assert states() == ["", "", ""]
+    assert window.minimumSizeHint().width() <= 960  # media pantalla Full HD
+    window.equalizer_button.click()
+    assert window._equalizer.isVisible()
+    window._equalizer._apply_preset("Rock")
+    wait_for(lambda: window.equalizer_button.property("state") == "set")
+    choices = [a for a in window.surround_button.menu().actions() if a.text() == "Auriculares (altavoces virtuales)"]
+    choices[0].trigger()
+    assert window.engine._surround == "headphones" and states() == ["set", "", ""]
+    window.open_paths([dolby[0], dts, music[0]])
+    wait_for(lambda: states() == ["set", "playing", ""])
+    assert "Dolby Digital 5.1" in codecs["dolby"].toolTip()
+    window.set_passthrough("dts", "hdmi")  # solo DTS: el Dolby que suena no cambia
+    assert not window.engine.passthrough and states() == ["set", "playing", "set"]
+    window.player.next()
+    wait_for(lambda: states() == ["set", "", "playing"] and window.engine.passthrough)
+    window.player.next()
+    wait_for(lambda: states() == ["set", "", "set"] and not window.engine.passthrough)
+    window.toggle_mini()
+    assert codecs["dts"].isHidden() and not window.equalizer_button.isHidden()
+    wait_for(lambda: window.width() < 800)
+    window.toggle_mini()
+    window.close()
+    window.settings.setValue("passthrough", "optical")  # el ajuste único de antes
+    window.settings.remove("passthrough_dolby")
+    window = make_window()
+    assert window._passthrough == {"dolby": "optical", "dts": "hdmi"}

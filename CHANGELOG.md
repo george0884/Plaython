@@ -2,6 +2,12 @@
 
 Las versiones de **Plaython**. Los números siguen [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.8.0] — 2026-12-30
+
+- Botones **EQ**, **Surround**, **Dolby** y **DTS** junto a los controles de reproducción. Se iluminan cuando están
+  activados, y Dolby y DTS también cuando la pista que suena los trae.
+- Dolby y DTS se ajustan por separado: uno puede ir directo al receptor y el otro decodificarse aquí.
+
 ## [0.7.0] — 2026-12-30
 
 - Ecualizador nuevo de 31 bandas (también de 15 y de 10), con la curva a la vista: se puede dibujar con el ratón. Tiene

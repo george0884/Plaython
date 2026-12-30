@@ -83,8 +83,8 @@ busca en internet.
 **Música.** MP3, FLAC, OGG, Opus, M4A, WMA, WAV y casi cualquier otro formato, además de radios por URL. Sin pausas
 entre pistas, o con fundido de 2 a 12 segundos. La cola se ordena arrastrando.
 
-**Sonido.** Ecualizador de 31 bandas con curva y ajustes propios, envolvente para auriculares, 5.1 y 7.1, y Dolby y DTS decodificados o directos al
-receptor. Bajo el título se ven el formato, la calidad, el bitrate y los canales de cada pista.
+**Sonido.** Ecualizador de 31 bandas con curva y ajustes propios, envolvente para auriculares, 5.1 y 7.1, y Dolby y DTS
+decodificados o directos al receptor. Bajo el título se ven el formato, la calidad, el bitrate y los canales de cada pista.
 
 **Vídeo.** MP4, MKV, AVI, WebM, MOV, WMV y más, con aceleración por hardware. Subtítulos, pistas de audio, capítulos,
 ajustes de imagen, avance por fotogramas y capturas.
@@ -130,16 +130,18 @@ que sea siempre el que los abra, marca ahí mismo la casilla de recordar la elec
 
 ## Ecualizador, envolvente y Dolby
 
-Están en el menú **Sonido**. El ecualizador también se abre con el botón que hay junto al volumen.
+Tienen botones junto al volumen: **EQ** abre el ecualizador, y **Surround**, **Dolby** y **DTS**, sus opciones. Se
+iluminan cuando están activados; Dolby y DTS se rellenan de color cuando la pista que suena los trae. También están en el
+menú **Sonido**.
 
 - **Ecualizador**: 31 bandas de tercio de octava, o 15 y 10 si prefieres algo más simple. Mueve los controles o arrastra
   sobre la curva para dibujarla; con doble clic, una banda vuelve a cero. **Guardar…** conserva tu curva con un nombre y
   **Evitar distorsión** baja el volumen justo lo que la curva sube.
 - **Sonido envolvente → Auriculares** coloca altavoces virtuales alrededor. **Altavoces 5.1** y **7.1** reparten el
   estéreo entre todos los altavoces; lo que ya viene en varios canales suena tal cual.
-- **Dolby y DTS → Decodificar en Plaython** vale para cualquier equipo. De Dolby Atmos suenan sus canales normales,
+- **Dolby** y **DTS → Decodificar en Plaython** vale para cualquier equipo. De Dolby Atmos suenan sus canales normales,
   sin los objetos de altura: no hay decodificador libre que los interprete.
-- **Dolby y DTS → Directo al receptor** manda la señal intacta a una barra o un receptor, que es quien puede
+- **Dolby** y **DTS → Directo al receptor** manda la señal intacta a una barra o un receptor, que es quien puede
   reproducir Atmos completo por HDMI. En ese caso el volumen, el ecualizador y el envolvente se ajustan allí, y no hay
   fundido. La salida HDMI u óptica debe ser la predeterminada del sistema y tener activados esos formatos (en
   PulseAudio y PipeWire, con `pavucontrol`, en **Dispositivos de salida → Avanzado**).

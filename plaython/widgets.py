@@ -40,6 +40,12 @@ QCheckBox::indicator:hover { border-color: @accent; }
 QCheckBox::indicator:checked { background: @accent; border-color: @accent; }
 QToolButton { border: none; border-radius: 5px; padding: 5px; background: transparent; }
 QToolButton:hover { background: @hover; }
+QToolButton#sound { background: @raised; border: 1px solid @line; border-radius: 9px; padding: 2px 8px;
+    font-size: 8pt; font-weight: 600; }
+QToolButton#sound:hover { border-color: @accent; }
+QToolButton#sound[state="set"] { color: @accent; border-color: @accent; }
+QToolButton#sound[state="playing"] { color: @base; background: @accent; border-color: @accent; }
+QToolButton#sound::menu-indicator { image: none; width: 0; }
 QSplitter::handle { background: @frame; }
 QSlider::groove:horizontal { height: 5px; background: @line; border-radius: 2px; }
 QSlider::sub-page:horizontal { background: @accent; border-radius: 2px; }
@@ -163,6 +169,26 @@ def tool_button(name: str, tip: str, size: int = 20) -> QToolButton:
     button.setAccessibleName(tip)
     button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
     return button
+
+
+def sound_button(text: str, tip: str) -> QToolButton:
+    """Botón con texto para los ajustes de sonido; mark_button() lo ilumina."""
+    button = QToolButton(objectName="sound")
+    button.setText(text)
+    button.setToolTip(tip)
+    button.setAccessibleName(tip)
+    button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+    button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+    return button
+
+
+def mark_button(button: QToolButton, state: str, tip: str) -> None:
+    """'set' si el ajuste está activado, 'playing' si lo usa la pista que suena, o vacío."""
+    button.setToolTip(tip)
+    if button.property("state") != state:
+        button.setProperty("state", state)
+        button.style().unpolish(button)
+        button.style().polish(button)
 
 
 def placeholder_cover(text: str, size: int) -> QPixmap:

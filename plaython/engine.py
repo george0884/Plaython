@@ -42,7 +42,12 @@ HEADPHONES = (
     "[near][front][back]amix=inputs=3:normalize=0,volume=-3dB,alimiter=limit=0.95:level=0"
 )
 # Formatos que se mandan sin decodificar. El cable óptico no tiene ancho de banda para los demás.
-PASSTHROUGH = {"": "", "hdmi": "ac3,eac3,truehd,dts,dts-hd", "optical": "ac3,dts"}
+PASSTHROUGH = {
+    "": {"dolby": "", "dts": ""},
+    "hdmi": {"dolby": "ac3,eac3,truehd", "dts": "dts,dts-hd"},
+    "optical": {"dolby": "ac3", "dts": "dts"},
+}
+CODEC_FAMILIES = {"ac3": "dolby", "eac3": "dolby", "truehd": "dolby", "dts": "dts"}
 CODEC_NAMES = {"ac3": "Dolby Digital", "eac3": "Dolby Digital Plus", "truehd": "Dolby TrueHD", "dts": "DTS"}
 FORMAT_NAMES = {"vorbis": "Vorbis", "opus": "Opus", "wavpack": "WavPack", "wmav2": "WMA", "wmapro": "WMA Pro"}
 LOSSLESS = frozenset(("flac", "alac", "wavpack", "ape", "tta", "truehd", "mlp", "wmalossless"))
@@ -204,7 +209,7 @@ class Engine(QObject):
         self._volume = 100
         self._equalizer = ""
         self._surround = ""
-        self._passthrough = ""
+        self._passthrough = {"dolby": "", "dts": ""}
         self._queued: str | None = None  # siguiente pista, ya precargada en el plato activo
         self._fade_seconds = 0.0
         self._fade_done = 0.0
@@ -376,15 +381,16 @@ class Engine(QObject):
                 with contextlib.suppress(SystemError):  # no hay nada abierto
                     deck.mpv.command("seek", 0, "relative", "exact")
 
-    def set_passthrough(self, mode: str) -> None:
-        """Una clave de PASSTHROUGH: manda Dolby y DTS sin decodificar para que lo haga el receptor."""
-        if mode == self._passthrough:
+    def set_passthrough(self, family: str, mode: str) -> None:
+        """Manda 'dolby' o 'dts' sin decodificar, para que lo haga el receptor. El modo es una clave de PASSTHROUGH."""
+        if mode == self._passthrough[family]:
             return
-        self._passthrough = mode
-        self.set_option("audio-spdif", PASSTHROUGH[mode])
+        self._passthrough[family] = mode
+        codecs = (PASSTHROUGH[chosen][name] for name, chosen in self._passthrough.items())
+        self.set_option("audio-spdif", ",".join(filter(None, codecs)))
         for deck in self.decks:
             stream = self._audio_stream(deck)
-            if stream.get("codec") in CODEC_NAMES:
+            if CODEC_FAMILIES.get(stream.get("codec")) == family:
                 # mpv solo mira la opción al abrir la pista de audio.
                 deck.mpv["aid"] = "no"
                 deck.mpv["aid"] = stream["id"]
@@ -463,6 +469,11 @@ class Engine(QObject):
         name = CODEC_NAMES.get(stream.get("codec"), "")
         atmos = "atmos" in (stream.get("codec-profile") or "").lower()  # mpv antiguos no dan el perfil
         return f"{name} con Atmos" if name and atmos else name
+
+    @property
+    def codec_family(self) -> str:
+        """'dolby' o 'dts' si la pista que suena lo es; vacío si no."""
+        return CODEC_FAMILIES.get(self._audio_stream(self.decks[self.active]).get("codec"), "")
 
     def sound_format(self) -> str:
         """Lo que trae la pista que suena: 'Estéreo', '2.1', 'Dolby Digital 5.1'... Vacío si no hay sonido."""
