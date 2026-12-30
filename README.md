@@ -18,6 +18,7 @@ las herramientas de vídeo de VLC.
 - Favoritos, más reproducidas y añadidas recientemente
 - Listas de reproducción, con importación y exportación M3U
 - Editor de etiquetas, para una o varias pistas a la vez
+- Carátulas de internet para las pistas que no traen ninguna (se puede apagar)
 
 **Música**
 - MP3, FLAC, OGG, Opus, M4A, WMA, WAV y casi cualquier otro formato
@@ -79,6 +80,13 @@ plaython cancion.mp3 ~/Vídeos     # archivos, carpetas, listas M3U o URL
 | `Ctrl+I` | Imagen, subtítulos y sincronía |
 | `Ctrl+3` | Modo compacto |
 | `Ctrl+F` | Buscar |
+
+## Carátulas de internet
+
+Si una canción no trae carátula, ni dentro del archivo ni como imagen en su carpeta, Plaython la busca por
+artista y álbum (o artista y título) en Deezer y, si no aparece, en iTunes. Solo se envían esos datos; no hace
+falta cuenta. Cada carátula se baja una vez y queda en `~/.cache/plaython/covers`; borrar esa carpeta las
+vuelve a buscar. Se apaga en **Ver → Buscar carátulas en internet**.
 
 ## Desarrollo
 

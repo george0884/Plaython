@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import __version__
+from . import __version__, covers
 from .desktop import Desktop
 from .dialogs import AdjustDialog, EqualizerDialog, FoldersDialog, TagDialog
 from .engine import VISUALIZATIONS, Engine
@@ -99,6 +99,21 @@ class ScanThread(QThread):
             library.close()
 
 
+class CoverThread(QThread):
+    """Busca en internet la carátula de una pista sin congelar la ventana."""
+
+    found = Signal(str)
+
+    def __init__(self, folder: str, track: dict, parent=None):
+        super().__init__(parent)
+        self._folder = folder
+        self.track = track
+
+    def run(self) -> None:
+        if covers.fetch(self._folder, self.track):
+            self.found.emit(self.track["path"])
+
+
 class MainWindow(QMainWindow):
     def __init__(self, library: Library, settings: QSettings, **engine_options):
         super().__init__()
@@ -108,6 +123,12 @@ class MainWindow(QMainWindow):
         self.player = Player(self.engine, library, self)
         self.view: tuple[str, object] = ("songs", None)
         self._scan: ScanThread | None = None
+        self._cover_thread: CoverThread | None = None
+        self._cover_wanted: dict | None = None
+        self.online_covers = settings.value("online_covers", True, type=bool)
+        self.cover_folder = os.path.join(
+            QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation), "covers"
+        )
         self._scan_again = False
         self._equalizer: EqualizerDialog | None = None
         self._covers: dict[str, QIcon] = {}
@@ -415,6 +436,8 @@ class MainWindow(QMainWindow):
         self._action(submenu, "Siguiente visualización", self.next_visualization, "Ctrl+K")
         self._choices(menu.addMenu("Tema"), {name: name for name in THEMES}, self._theme, self.set_theme)
         self._action(menu, "Información del archivo", self.show_details, "Ctrl+J")
+        online = self._action(menu, "Buscar carátulas en internet", self.set_online_covers, checkable=True)
+        online.setChecked(self.online_covers)
         menu.addSeparator()
         self.queue_action = self._action(menu, "Cola", self.queue_panel.setVisible, "Ctrl+L", checkable=True)
         self.queue_action.setChecked(True)
@@ -607,7 +630,10 @@ class MainWindow(QMainWindow):
             self._cover_timer.stop()
             return
         item, row = self._pending_covers.pop(0)
-        self._covers[row["path"]] = QIcon(cover_pixmap(read_cover(row["path"]), row["name"] or "", 140))
+        data = read_cover(row["path"])
+        if not data and self.online_covers:
+            data = covers.cached(self.cover_folder, {"artist": row["artist"] or "", "album": row["name"] or ""})
+        self._covers[row["path"]] = QIcon(cover_pixmap(data, row["name"] or "", 140))
         item.setIcon(self._covers[row["path"]])
 
     def _open_group(self, item: QListWidgetItem) -> None:
@@ -922,6 +948,10 @@ class MainWindow(QMainWindow):
 
     def _show_info(self, track: dict | None) -> None:
         cover = read_cover(track["path"]) if track else None
+        if track and not cover and self.online_covers:
+            cover = covers.cached(self.cover_folder, track)
+            if not cover and covers.should_fetch(self.cover_folder, track):
+                self._fetch_cover(track)
         self.cover.show_track(track, cover)
         if not track:
             self.info.clear()
@@ -1045,6 +1075,39 @@ class MainWindow(QMainWindow):
         self._on_state()
         self._mark_queue()
         self.cover.update()
+
+    def set_online_covers(self, on: bool) -> None:
+        self.online_covers = on
+        self.settings.setValue("online_covers", on)
+        self._covers.clear()
+        self._show_info(self.player.current)
+        self._refresh_album_covers()
+
+    def _fetch_cover(self, track: dict) -> None:
+        """Una búsqueda a la vez; si cambia la pista mientras tanto, después se busca la última."""
+        if self._cover_thread and self._cover_thread.isRunning():
+            self._cover_wanted = track
+            return
+        self._cover_wanted = None
+        self._cover_thread = CoverThread(self.cover_folder, track, self)
+        self._cover_thread.found.connect(self._on_cover_found)
+        self._cover_thread.finished.connect(self._on_cover_thread_done)
+        self._cover_thread.start()
+
+    def _on_cover_found(self, path: str) -> None:
+        current = self.player.current
+        if current and current["path"] == path:
+            self._show_info(current)
+        self._covers.clear()
+        self._refresh_album_covers()
+
+    def _refresh_album_covers(self) -> None:
+        if self.view == ("album", None):
+            self._fill_groups()
+
+    def _on_cover_thread_done(self) -> None:
+        if self._cover_wanted:
+            self._fetch_cover(self._cover_wanted)
 
     def set_crossfade(self, seconds: int) -> None:
         self.player.crossfade = seconds
@@ -1256,6 +1319,11 @@ class MainWindow(QMainWindow):
         QApplication.instance().removeEventFilter(self)
         self._save()
         self._cover_timer.stop()
+        if self._cover_thread:
+            self._cover_wanted = None
+            self._cover_thread.found.disconnect()
+            self._cover_thread.finished.disconnect()
+            self._cover_thread.wait()
         if self._scan:
             self._scan.finished.disconnect()
             self._scan.requestInterruption()
