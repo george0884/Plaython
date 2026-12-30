@@ -24,9 +24,11 @@ for d in "$vendor"/*.dist-info "$venv"/lib/python3*/site-packages/pyinstaller-*.
 done
 
 # El resto son bibliotecas de Ubuntu: de qué paquete sale cada una
+# Solo en las carpetas del sistema: programas como los navegadores traen en /opt copias con el mismo nombre
 find "$app" -name '*.so*' -type f -not -path '*/PySide6/*' -not -path '*/shiboken6/*' -printf '%f\n' | sort -u \
     | grep -vE '^(libQt6|libpyside6|libshiboken6)|^libicu[a-z0-9]+\.so\.73$' > "$trabajo/archivos"
-sed 's|^|*/|' "$trabajo/archivos" | xargs dpkg-query -S 2> /dev/null | grep -v '^diversion' > "$trabajo/duenos" || true
+sed 's|^|*/|' "$trabajo/archivos" | xargs dpkg-query -S 2> /dev/null \
+    | grep -E '^[^ ]+(, [^ ]+)*: /(usr/)?lib/(x86_64-linux-gnu|python3[.0-9]*)/' > "$trabajo/duenos" || true
 : > "$trabajo/paquetes"
 while read -r archivo; do
     paquete=$(awk -v f="/$archivo" 'substr($0, length($0) - length(f) + 1) == f {
