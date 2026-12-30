@@ -472,3 +472,28 @@ def test_a_track_that_ends_before_queueing_the_next_does_not_stall(make_window, 
     window.open_paths(music)
     wait_for(lambda: not window.player.active)
     assert heard == ["a", "b", "c"]
+
+
+def test_new_versions_are_announced(make_window, monkeypatch):
+    from plaython import updates
+
+    asked = []
+    monkeypatch.setattr(updates, "latest", lambda: asked.append(1) or "99.0.0")
+    window = make_window()
+    window.check_updates()
+    wait_for(lambda: "99.0.0" in window.version_label.text())
+    window.close()
+    window = make_window()
+    window.check_updates()  # el mismo día no vuelve a conectarse
+    assert "99.0.0" in window.version_label.text() and len(asked) == 1
+
+    def fail():
+        raise OSError
+
+    monkeypatch.setattr(updates, "latest", fail)
+    window.check_updates(asked=True)
+    wait_for(lambda: "No se pudo" in window.statusBar().currentMessage())
+    monkeypatch.setattr(updates, "channel", lambda: "apt")
+    window = make_window()
+    window.check_updates()  # con apt avisa el sistema
+    assert "99.0.0" not in window.version_label.text()

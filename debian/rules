@@ -1,0 +1,15 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+# vendor/ lo deja listo empaquetado/bajar-dependencias.sh: aquí no se baja nada
+override_dh_auto_install:
+	test -d vendor || { echo "Falta vendor/: corre antes empaquetado/bajar-dependencias.sh"; exit 1; }
+	$(MAKE) install PREFIX=/usr DESTDIR=$(CURDIR)/debian/plaython CANAL=apt VENDOR=vendor
+
+# Qt ya viene compilado y con sus bibliotecas al lado
+override_dh_strip:
+override_dh_dwz:
+override_dh_shlibdeps:
+override_dh_makeshlibs:
+override_dh_auto_test:

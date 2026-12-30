@@ -216,3 +216,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Paquetes
+/vendor/
+/sitio/
+/salida/
+/debian/plaython/
+/debian/files
+/debian/.debhelper/
+/debian/*.substvars
+/debian/debhelper-build-stamp

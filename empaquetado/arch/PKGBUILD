@@ -1,0 +1,28 @@
+# Plaython como paquete de Arch (y Manjaro, EndeavourOS, CachyOS, Garuda...).
+#
+# Este es el molde: «Publicar versión» le pone la versión y la suma del código y lo sube a cada Release, junto con el
+# paquete ya armado (.pkg.tar.zst). Para armarlo tú, baja el de la Release, no este:
+#
+#   curl -LO https://github.com/george0884/Plaython/releases/latest/download/PKGBUILD
+#   makepkg -si
+pkgname=plaython
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="Reproductor de música y vídeo"
+arch=('any')
+url="https://github.com/george0884/Plaython"
+license=('GPL-3.0-only')
+depends=('python' 'pyside6' 'qt6-svg' 'python-mutagen' 'mpv' 'hicolor-icon-theme')
+_mpv=mpv-1.0.8-py3-none-any.whl
+source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz"
+    "https://files.pythonhosted.org/packages/f4/cf/0d5f52753366ecf2c3d763e331dcda54b0f20a1a8e52b175feb9c625399d/$_mpv")
+noextract=("$_mpv")
+sha256sums=('@SHA256@'
+    'dcf77f612e3f5ce49bd89393f37d286de7ac290db6b0800f1fdcfe0aeb5ba9b8')
+
+package() {
+    mkdir -p vendor
+    bsdtar -xf "$_mpv" -C vendor mpv.py
+    cd "$pkgname-$pkgver"
+    make install PREFIX=/usr DESTDIR="$pkgdir" CANAL=arch VENDOR="$srcdir/vendor"
+}

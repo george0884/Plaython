@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.george0884.Plaython</id>
+  <launchable type="desktop-id">plaython.desktop</launchable>
+  <name>Plaython</name>
+  <summary>Reproductor de música y vídeo</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <developer id="io.github.george0884"><name>george0884</name></developer>
+  <description>
+    <p>Reúne la biblioteca de Windows Media Player, los atajos y el aire clásico de Winamp y las herramientas de vídeo de VLC.</p>
+    <ul>
+      <li>Biblioteca, listas, favoritos y carátulas</li>
+      <li>Ecualizador, fundido, sonido envolvente, Dolby y DTS</li>
+      <li>Visualizaciones, vídeo, subtítulos y capítulos</li>
+    </ul>
+  </description>
+  <url type="homepage">https://george0884.github.io/Plaython/</url>
+  <url type="bugtracker">https://github.com/george0884/Plaython/issues</url>
+  <screenshots>
+    <screenshot type="default"><image>https://george0884.github.io/Plaython/noche.webp</image></screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <provides><binary>plaython</binary></provides>
+</component>

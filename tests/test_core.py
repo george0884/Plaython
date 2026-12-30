@@ -326,3 +326,12 @@ def test_online_cover_needs_an_artist_and_skips_videos(tmp_path):
 
     assert not covers.should_fetch(tmp_path, {"artist": "", "album": "A", "title": "T"})
     assert not covers.should_fetch(tmp_path, {"artist": "X", "album": "A", "title": "T", "kind": "video"})
+
+
+def test_version_comparison():
+    from plaython.updates import channel, newer
+
+    assert newer("v0.10.0", "0.9.9") and newer("1.0", "0.9")
+    assert not newer("0.9.9", "0.10.0") and not newer("0.6.0", "0.6.0")
+    assert not newer("", "0.6.0") and not newer("beta", "0.6.0")
+    assert channel() == "fuente"

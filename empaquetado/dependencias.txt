@@ -1,0 +1,6 @@
+# Lo que los paquetes llevan dentro: Debian 12 y Ubuntu 24.04 no tienen PySide6 en sus repositorios.
+# Versiones fijas y con su suma, para que cada versión se arme siempre igual (solo x86_64).
+PySide6-Essentials==6.12.1 --hash=sha256:a00502f8690532b30eb5a40fc2b9268cb43448c668030812f29b542c09f5cec2
+shiboken6==6.12.1 --hash=sha256:d03e14ac31e1c14929ac3962120000165a14d87ffef518c6b06457786c1b6f03
+mpv==1.0.8 --hash=sha256:dcf77f612e3f5ce49bd89393f37d286de7ac290db6b0800f1fdcfe0aeb5ba9b8
+mutagen==1.48.1 --hash=sha256:4f077fe87d3fc7fba259aa63d8c026b18382ca6a42ef37c61e16f1b1b5b82fe7

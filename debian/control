@@ -1,0 +1,26 @@
+Source: plaython
+Section: sound
+Priority: optional
+Maintainer: Old The One Deluxe <george0884@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Homepage: https://george0884.github.io/Plaython/
+Vcs-Browser: https://github.com/george0884/Plaython
+Vcs-Git: https://github.com/george0884/Plaython.git
+Rules-Requires-Root: no
+
+Package: plaython
+Architecture: amd64
+Depends: ${misc:Depends}, python3 (>= 3.10), libc6 (>= 2.34), libmpv2, libegl1, libgl1, libglib2.0-0 | libglib2.0-0t64,
+ libdbus-1-3, libfontconfig1, libfreetype6, libbrotli1, libzstd1, zlib1g, libgssapi-krb5-2, libx11-6, libx11-xcb1,
+ libxcb1, libxcb-cursor0, libxcb-glx0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0, libxcb-render0,
+ libxcb-render-util0, libxcb-shape0, libxcb-shm0, libxcb-sync1, libxcb-xfixes0, libxcb-xkb1, libxkbcommon0,
+ libxkbcommon-x11-0, libwayland-client0, libwayland-cursor0, libwayland-egl1
+Description: reproductor de música y vídeo
+ Reúne la biblioteca de Windows Media Player, los atajos y el aire clásico de
+ Winamp y las herramientas de vídeo de VLC: ecualizador, sonido envolvente,
+ Dolby y DTS, visualizaciones, fundido entre canciones, carátulas, subtítulos
+ y casi cualquier formato.
+ .
+ Incluye las partes de Qt que usa (PySide6), que Debian 12 y Ubuntu 24.04 no
+ traen en sus repositorios.

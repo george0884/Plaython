@@ -148,15 +148,17 @@
   </section>
 
   <section class="band install" id="instalar" aria-labelledby="install-title">
-    <h2 id="install-title">Instálalo en tres líneas</h2>
-    <p>Para Debian 12, Ubuntu 24.04, Arch, Fedora, sus derivados y versiones posteriores.</p>
+    <h2 id="install-title">Instálalo y olvídate</h2>
+    <p>En Debian 12, Ubuntu 24.04, sus derivados y versiones posteriores. Las versiones nuevas llegan con las actualizaciones del sistema.</p>
     <div class="code">
-      <pre><code id="command">git clone https://github.com/george0884/Plaython
-cd Plaython
-./install.sh</code></pre>
+      <pre><code id="command">sudo apt update &amp;&amp; sudo apt install -y curl
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://george0884.github.io/Plaython/plaython.gpg | sudo tee /etc/apt/keyrings/plaython.gpg &gt; /dev/null
+curl -fsSL https://george0884.github.io/Plaython/plaython.sources | sudo tee /etc/apt/sources.list.d/plaython.sources &gt; /dev/null
+sudo apt update &amp;&amp; sudo apt install plaython</code></pre>
       <button class="button" type="button" id="copy">Copiar</button>
     </div>
-    <p class="hint">Queda en tu menú de aplicaciones. Para quitarlo, <code>./install.sh --uninstall</code>.</p>
+    <p class="hint">Para Fedora, openSUSE y otras hay una AppImage, y para Arch un paquete: están en las <a href="https://github.com/george0884/Plaython/releases/latest">descargas</a>. Para quitarlo, <code>sudo apt remove plaython</code>.</p>
   </section>
 </main>
 
