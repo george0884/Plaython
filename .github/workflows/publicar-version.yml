@@ -259,7 +259,8 @@ jobs:
             echo
             echo "---"
             echo "**Instalar:** Debian y Ubuntu: [repositorio apt](https://george0884.github.io/Plaython/#instalar), que se"
-            echo "actualiza con el sistema · Arch: \`.pkg.tar.zst\` · Otras: \`.AppImage\` (dale permiso de ejecución y ábrela)."
+            echo "actualiza con el sistema · Ubuntu 26.04+: \`ppa:theonex/plaython\` ·"
+            echo "Arch: \`.pkg.tar.zst\` · Otras: \`.AppImage\` (dale permiso de ejecución y ábrela)."
             echo
             echo "**Licencias:** [créditos](https://github.com/george0884/Plaython/blob/v$VERSION/CREDITOS.md). El código fuente de"
             echo "las bibliotecas que lleva la AppImage está indicado en \`.fuentes.txt\`."
