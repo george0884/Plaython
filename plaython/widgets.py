@@ -124,6 +124,7 @@ _SHAPES = {
     "fullscreen": '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="C" stroke-width="2"/>',
     "equalizer": '<path d="M5 4v16M12 4v16M19 4v16" stroke="C" stroke-width="2"/>'
     '<circle cx="5" cy="15" r="3"/><circle cx="12" cy="8" r="3"/><circle cx="19" cy="13" r="3"/>',
+    "visualization": '<path d="M2 11h2v2H2zM6 8h2v8H6zM10 4h2v16h-2zM14 7h2v10h-2zM18 10h2v4h-2z"/>',
     "queue": '<path d="M3 5h18v2H3zM3 11h11v2H3zM3 17h11v2H3zM17 11l5 4-5 4z"/>',
     "mini": '<path d="M3 5h18v14H3z" fill="none" stroke="C" stroke-width="2"/><path d="M11 12h8v5h-8z"/>',
     "back": '<path d="M14 5l-7 7 7 7" fill="none" stroke="C" stroke-width="2.5"/>',

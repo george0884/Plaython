@@ -294,3 +294,18 @@ def test_visualization_follows_the_music(make_window, tmp_path):
     window.player.stop()
     pause(100)
     assert visual.path is None
+
+
+def test_visualization_button_and_shortcut_cycle(make_window, music):
+    window = make_window()
+    window.set_visualization("")
+    window.visualization_button.click()
+    assert window.player.visualization == "Barras"
+    assert window.visualization_actions["Barras"].isChecked()
+    assert "barras" in window.visualization_button.toolTip()
+    for _ in range(len(window.visualization_actions) - 2):
+        press(window, "Ctrl+K")
+    assert window.player.visualization == "Osciloscopio"
+    press(window, "Ctrl+K")
+    assert window.player.visualization == ""
+    assert window.visualization_actions[""].isChecked()

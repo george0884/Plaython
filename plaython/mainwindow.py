@@ -131,6 +131,7 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._build_menus()
         self._connect()
+        self._mark_visualization()
         self._restore()
         self.desktop = Desktop(self)
         QApplication.instance().installEventFilter(self)
@@ -279,6 +280,7 @@ class MainWindow(QMainWindow):
         self.volume.setFixedWidth(100)
         self.volume.setAccessibleName("Volumen")
         self.equalizer_button = tool_button("equalizer", "Ecualizador")
+        self.visualization_button = tool_button("visualization", "Visualización: ninguna (Ctrl+K)")
         self.queue_button = tool_button("queue", "Mostrar la cola")
         self.mini_button = tool_button("mini", "Modo compacto")
         self.fullscreen_button = tool_button("fullscreen", "Pantalla completa")
@@ -295,6 +297,7 @@ class MainWindow(QMainWindow):
             self.mute_button,
             self.volume,
             self.equalizer_button,
+            self.visualization_button,
             self.queue_button,
             self.mini_button,
             self.fullscreen_button,
@@ -406,7 +409,10 @@ class MainWindow(QMainWindow):
         names = {"Ninguna (carátula)": "", **{name: name for name in VISUALIZATIONS}}
         saved = self.settings.value("visualization", "")
         self.player.visualization = saved if saved in VISUALIZATIONS else ""
-        self._choices(menu.addMenu("Visualización"), names, self.player.visualization, self.set_visualization)
+        submenu = menu.addMenu("Visualización")
+        self.visualization_actions = self._choices(submenu, names, self.player.visualization, self.set_visualization)
+        submenu.addSeparator()
+        self._action(submenu, "Siguiente visualización", self.next_visualization, "Ctrl+K")
         self._choices(menu.addMenu("Tema"), {name: name for name in THEMES}, self._theme, self.set_theme)
         self._action(menu, "Información del archivo", self.show_details, "Ctrl+J")
         menu.addSeparator()
@@ -451,6 +457,7 @@ class MainWindow(QMainWindow):
         self.mute_button.clicked.connect(self.toggle_mute)
         self.volume.valueChanged.connect(self._on_volume)
         self.equalizer_button.clicked.connect(self.show_equalizer)
+        self.visualization_button.clicked.connect(self.next_visualization)
         self.queue_button.clicked.connect(self.queue_action.toggle)
         self.mini_button.clicked.connect(self.toggle_mini)
         self.fullscreen_button.clicked.connect(self.toggle_fullscreen)
@@ -1009,6 +1016,20 @@ class MainWindow(QMainWindow):
         self.visual.prepare()
         self.player.set_visualization(name)
         self._show_surface()
+        self._mark_visualization()
+
+    def next_visualization(self) -> None:
+        """Pasa a la siguiente visualización; después de la última vuelve a la carátula."""
+        order = ["", *VISUALIZATIONS]
+        current = self.player.visualization if self.player.visualization in order else ""
+        self.set_visualization(order[(order.index(current) + 1) % len(order)])
+
+    def _mark_visualization(self) -> None:
+        name = self.player.visualization
+        if name in self.visualization_actions:
+            self.visualization_actions[name].setChecked(True)
+        self.visualization_button.setIcon(icon("visualization", bool(name)))
+        self.visualization_button.setToolTip(f"Visualización: {name.lower() or 'ninguna'} (Ctrl+K)")
 
     def set_theme(self, name: str) -> None:
         self._theme = name
@@ -1017,6 +1038,7 @@ class MainWindow(QMainWindow):
         for button in self.transport.findChildren(QToolButton) + [self.back]:
             button.setIcon(icon(button.property("icon_name")))
         self.mute_button.setIcon(icon("muted" if self._muted else "volume"))
+        self._mark_visualization()
         self.set_shuffle_icon()
         self.set_repeat(self.player.queue.repeat)
         self._fill_sidebar()
