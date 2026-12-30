@@ -325,3 +325,11 @@ def test_visualizations_keep_up_after_seeking_far(make_window, tmp_path):
         started = time.monotonic()
         wait_for(lambda: window.engine.position > 200.5)
         assert time.monotonic() - started < 5, name
+
+
+def test_version_is_shown(make_window):
+    from plaython import __version__
+
+    window = make_window()
+    assert window.version_label.text() == f"Plaython {__version__}"
+    assert window.version_label.isVisible()
