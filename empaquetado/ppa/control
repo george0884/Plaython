@@ -1,0 +1,22 @@
+Source: plaython
+Section: sound
+Priority: optional
+Maintainer: Old The One Deluxe <george0884@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Homepage: https://george0884.github.io/Plaython/
+Vcs-Browser: https://github.com/george0884/Plaython
+Vcs-Git: https://github.com/george0884/Plaython.git
+Rules-Requires-Root: no
+
+Package: plaython
+Architecture: all
+Depends: ${misc:Depends}, python3 (>= 3.10), python3-pyside6.qtcore, python3-pyside6.qtdbus, python3-pyside6.qtgui,
+ python3-pyside6.qtnetwork, python3-pyside6.qtopengl, python3-pyside6.qtopenglwidgets, python3-pyside6.qtsvg,
+ python3-pyside6.qtwidgets, python3-mpv, python3-mutagen, libmpv2, qt6-svg-plugins, qt6-image-formats-plugins
+Recommends: qt6-translations-l10n, qt6-wayland
+Description: reproductor de música y vídeo
+ Reúne la biblioteca de Windows Media Player, los atajos y el aire clásico de
+ Winamp y las herramientas de vídeo de VLC: ecualizador, sonido envolvente,
+ Dolby y DTS, visualizaciones, fundido entre canciones, carátulas, subtítulos
+ y casi cualquier formato.

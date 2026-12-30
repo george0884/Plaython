@@ -141,6 +141,30 @@ jobs:
           apt-get purge -y plaython > /dev/null
           test ! -e /usr/lib/plaython
 
+  ppa:
+    name: Paquete para Launchpad
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ["26.04", "26.10"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Armar, instalar y abrir en un Ubuntu ${{ matrix.ubuntu }} limpio
+        run: |
+          docker run --rm -v "$PWD:/plaython" ubuntu:${{ matrix.ubuntu }} bash -euc '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq build-essential debhelper git xvfb xauth > /dev/null
+            git config --global --add safe.directory /plaython
+            cd /plaython
+            bash empaquetado/subir-ppa.sh --fuente
+            bash empaquetado/subir-ppa.sh --probar
+            apt-get install -y -qq ./salida/plaython_*_all.deb > /dev/null
+            bash empaquetado/probar.sh plaython
+            apt-get purge -y -qq plaython > /dev/null
+            test ! -e /usr/lib/plaython'
+
   appimage:
     name: AppImage
     runs-on: ubuntu-24.04
@@ -205,7 +229,7 @@ jobs:
 
   release:
     name: Etiqueta y Release
-    needs: [revisar, deb, probar-deb, appimage, arch]
+    needs: [revisar, deb, probar-deb, ppa, appimage, arch]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -236,11 +260,14 @@ jobs:
             echo "---"
             echo "**Instalar:** Debian y Ubuntu: [repositorio apt](https://george0884.github.io/Plaython/#instalar), que se"
             echo "actualiza con el sistema · Arch: \`.pkg.tar.zst\` · Otras: \`.AppImage\` (dale permiso de ejecución y ábrela)."
+            echo
+            echo "**Licencias:** [créditos](https://github.com/george0884/Plaython/blob/v$VERSION/CREDITOS.md). El código fuente de"
+            echo "las bibliotecas que lleva la AppImage está indicado en \`.fuentes.txt\`."
           } >> notas.md
           cd paquetes
           sha256sum *.deb *.AppImage *.pkg.tar.zst > SHA256SUMS
           gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Plaython $VERSION" --notes-file ../notas.md \
-            *.deb *.AppImage *.zsync *.pkg.tar.zst *.tar.gz PKGBUILD SHA256SUMS
+            *.deb *.AppImage *.zsync *.fuentes.txt *.pkg.tar.zst *.tar.gz PKGBUILD SHA256SUMS
 
   publicar:
     name: Web y repositorio apt

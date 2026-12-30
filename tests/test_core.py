@@ -1,6 +1,9 @@
 import json
 import os
 import random
+import time
+import urllib.error
+import urllib.parse
 import wave
 from pathlib import Path
 
@@ -275,19 +278,25 @@ def fake_web(monkeypatch, answers):
     return asked
 
 
+def group(name, id, score=100, **extra):
+    return {"id": id, "score": score, "artist-credit": [{"name": name}], **extra}
+
+
+def not_found():
+    return urllib.error.HTTPError("https://coverartarchive.org", 404, "Not Found", None, None)
+
+
 def test_online_cover_is_found_cached_and_shared_by_the_album(monkeypatch, tmp_path):
     from plaython import covers
 
+    monkeypatch.setattr(covers, "SEARCH_EVERY", 0)
+    albums = [group("Otro", "otro"), group("Barry White", "sin"), group("Barry White", "con")]
     asked = fake_web(
         monkeypatch,
         {
-            "https://api.deezer.com/search/album": {
-                "data": [
-                    {"artist": {"name": "Otro"}, "cover_xl": "https://img/otro.jpg"},
-                    {"artist": {"name": "Barry White"}, "cover_xl": "https://img/barry.jpg"},
-                ]
-            },
-            "https://img/barry.jpg": JPEG,
+            "https://musicbrainz.org/ws/2/release-group?": {"release-groups": albums},
+            "https://coverartarchive.org/release-group/sin/front-500": not_found(),
+            "https://coverartarchive.org/release-group/con/front-500": JPEG,
         },
     )
     # Como lo deja yt-dlp: el álbum empieza con el artista.
@@ -295,29 +304,93 @@ def test_online_cover_is_found_cached_and_shared_by_the_album(monkeypatch, tmp_p
     assert covers.should_fetch(tmp_path, track)
     assert covers.fetch(tmp_path, track) == JPEG
     assert "His+Greatest+Hits" in asked[0] and "Barry+White+-" not in asked[0]
+    assert len(asked) == 3
     assert not covers.should_fetch(tmp_path, track)
     same_album = {"artist": "barry white", "album": "His Greatest Hits", "title": "Otra"}
     assert covers.cached(tmp_path, same_album) == JPEG
 
 
-def test_online_cover_falls_back_and_remembers_misses(monkeypatch, tmp_path):
+def test_online_cover_by_title_prefers_the_original_album(monkeypatch, tmp_path):
     from plaython import covers
 
-    fake_web(
+    monkeypatch.setattr(covers, "SEARCH_EVERY", 0)
+    releases = [
+        {"release-group": {"id": "recopilatorio", "secondary-types": ["Compilation"]}},
+        {"release-group": {"id": "original"}},
+    ]
+    asked = fake_web(
         monkeypatch,
         {
-            "https://api.deezer.com/": {"data": []},
-            "https://itunes.apple.com/": {"results": [{"artistName": "Nadie", "artworkUrl100": "x"}]},
+            "https://musicbrainz.org/ws/2/recording?": {"recordings": [group("Ella", "x", releases=releases)]},
+            "https://coverartarchive.org/release-group/original/front-500": JPEG,
         },
     )
+    assert covers.fetch(tmp_path, {"artist": "Ella", "album": "", "title": 'El "tema"'}) == JPEG
+    assert urllib.parse.parse_qs(asked[0].split("?")[1])["query"] == ['recording:"El \\"tema\\"" AND artist:"Ella"']
+
+
+def test_online_cover_remembers_misses_but_not_network_errors(monkeypatch, tmp_path):
+    from plaython import covers
+
+    monkeypatch.setattr(covers, "SEARCH_EVERY", 0)
+    others = {"recordings": [group("Nadie", "a"), group("Desconocido", "b", score=30)]}
+    asked = fake_web(monkeypatch, {"https://musicbrainz.org/": others})
     track = {"artist": "Desconocido", "album": "", "title": "Tema"}
-    assert covers.fetch(tmp_path, track) is None
+    assert covers.fetch(tmp_path, track) is None and len(asked) == 1
     assert not covers.should_fetch(tmp_path, track)  # no insiste hasta dentro de una semana
 
-    fake_web(monkeypatch, {"https://api.deezer.com/": {"data": []}})  # iTunes sin red
-    other = {"artist": "Otra", "album": "", "title": "Tema"}
+    other = {"artist": "Otra", "album": "Disco", "title": "Tema"}
+    fake_web(monkeypatch, {})
+    assert covers.fetch(tmp_path, other) is None
+    fake_web(monkeypatch, {"https://musicbrainz.org/": {"release-groups": [group("Otra", "c")]}})  # portadas sin red
     assert covers.fetch(tmp_path, other) is None
     assert covers.should_fetch(tmp_path, other)  # un corte de red no cuenta como «no existe»
+
+
+def test_musicbrainz_is_asked_once_per_second_at_most(monkeypatch):
+    from plaython import covers
+
+    monkeypatch.setattr(covers, "SEARCH_EVERY", 0.2)
+    fake_web(monkeypatch, {"https://musicbrainz.org/": {}})
+    start = time.monotonic()
+    for _ in range(3):
+        assert covers._musicbrainz("recording", "x") == []
+    assert time.monotonic() - start >= 0.4
+
+
+def test_busy_musicbrainz_is_asked_once_more(monkeypatch):
+    from plaython import covers
+
+    monkeypatch.setattr(covers, "SEARCH_EVERY", 0)
+    busy = urllib.error.HTTPError("https://musicbrainz.org", 503, "Busy", None, None)
+    answers = [busy, b'{"recordings": [1]}', busy, busy]
+
+    def get(url, limit=0):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(covers, "_get", get)
+    assert covers._musicbrainz("recording", "x") == [1]
+    with pytest.raises(urllib.error.HTTPError):
+        covers._musicbrainz("recording", "x")
+
+
+def test_covers_from_the_old_services_are_removed(tmp_path):
+    from plaython import covers
+
+    folder = tmp_path / "covers"
+    folder.mkdir()
+    (folder / f"{'a' * 40}.jpg").write_bytes(JPEG)
+    (folder / f"{'b' * 40}.none").touch()
+    (folder / "mia.jpg").write_bytes(JPEG)
+    covers.forget_old(folder)
+    assert [path.name for path in folder.iterdir()] == ["mia.jpg"]
+    (folder / "mia.jpg").unlink()
+    covers.forget_old(folder)
+    assert not folder.exists()
+    covers.forget_old(folder)
 
 
 def test_online_cover_needs_an_artist_and_skips_videos(tmp_path):

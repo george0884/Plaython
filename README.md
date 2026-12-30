@@ -151,8 +151,9 @@ menú **Sonido**.
 ## Carátulas de internet
 
 Si una canción no trae carátula, ni dentro del archivo ni como imagen en su carpeta, Plaython la busca por
-artista y álbum (o artista y título) en Deezer y, si no aparece, en iTunes. Solo se envían esos datos; no hace
-falta cuenta. Cada carátula se baja una vez y queda en `~/.cache/plaython/covers`; borrar esa carpeta las
+artista y álbum (o artista y título) en [MusicBrainz](https://musicbrainz.org/) y baja la portada de
+[Cover Art Archive](https://coverartarchive.org/), dos bases libres hechas por la comunidad. Solo se envían esos datos;
+no hace falta cuenta. Cada carátula se baja una vez y queda en `~/.cache/plaython/caratulas`; borrar esa carpeta las
 vuelve a buscar. Se apaga en **Ver → Buscar carátulas en internet**.
 
 ## Desarrollo
@@ -182,6 +183,7 @@ Abre un [aviso en GitHub](https://github.com/george0884/Plaython/issues) o escri
 Puedes usarlo, estudiarlo, cambiarlo y compartirlo. Si compartes una versión modificada, la licencia te pide conservar
 el aviso de autoría, decir que la cambiaste y cuándo, y publicar su código con la misma licencia.
 
-Las tipografías de la web, Unbounded y Onest, usan la SIL Open Font License.
+Los proyectos que usa, sus autores, sus licencias y dónde está su código: [CREDITOS.md](CREDITOS.md). Dolby, DTS y los
+demás nombres son marcas de sus propietarios, sin relación con Plaython.
 
 Hecho en Argentina por [Oldtheone](https://george0884.github.io/).

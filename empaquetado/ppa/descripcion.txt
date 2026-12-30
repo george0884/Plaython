@@ -1,0 +1,31 @@
+Plaython — music and video player for Linux: a music library, a 31-band equalizer, surround sound and almost any format.
+
+Features:
+- Library by artist, album and genre, playlists, favorites, tag editor and cover art
+- 31-band equalizer with curve and presets, crossfade, gapless playback, surround for headphones, 5.1 and 7.1
+- Dolby and DTS audio, decoded or sent straight to your receiver
+- Visualizations, video, subtitles and chapters
+
+For Ubuntu 26.04 and later. For Ubuntu 24.04 and Debian: https://george0884.github.io/Plaython/#instalar
+
+Install: sudo add-apt-repository ppa:theonex/plaython && sudo apt install plaython
+
+Source code (GPL-3.0): https://github.com/george0884/Plaython
+Not affiliated with Dolby or DTS.
+
+---
+
+Plaython — reproductor de música y vídeo para Linux: biblioteca, ecualizador de 31 bandas, sonido envolvente y casi cualquier formato.
+
+Funciones:
+- Biblioteca por artista, álbum y género, listas, favoritos, editor de etiquetas y carátulas
+- Ecualizador de 31 bandas con curva y ajustes propios, fundido, reproducción sin pausas, envolvente para auriculares, 5.1 y 7.1
+- Dolby y DTS, decodificados o directos a tu receptor
+- Visualizaciones, vídeo, subtítulos y capítulos
+
+Para Ubuntu 26.04 y posteriores. Para Ubuntu 24.04 y Debian: https://george0884.github.io/Plaython/#instalar
+
+Instalar: sudo add-apt-repository ppa:theonex/plaython && sudo apt install plaython
+
+Código fuente (GPL-3.0): https://github.com/george0884/Plaython
+Sin relación con Dolby ni DTS.

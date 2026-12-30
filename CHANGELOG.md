@@ -7,6 +7,11 @@ Las versiones de **Plaython**. Los números siguen [Versionado Semántico](https
 - Botones **EQ**, **Surround**, **Dolby** y **DTS** junto a los controles de reproducción. Se iluminan cuando están
   activados, y Dolby y DTS también cuando la pista que suena los trae.
 - Dolby y DTS se ajustan por separado: uno puede ir directo al receptor y el otro decodificarse aquí.
+- Las carátulas de internet vienen ahora de MusicBrainz y Cover Art Archive, dos bases libres. Las que se habían bajado
+  de Deezer e iTunes se borran, porque sus condiciones no permiten guardarlas, y se vuelven a buscar.
+- Créditos y licencias de todo lo que usa Plaython, en `CREDITOS.md` y en **Ayuda → Acerca de Plaython**.
+- Paquete preparado para un PPA de Launchpad, para Ubuntu 26.04 y posteriores.
+- La AppImage lleva dentro la licencia de cada biblioteca, y cada versión indica dónde está su código fuente.
 
 ## [0.7.0] — 2026-12-30
 

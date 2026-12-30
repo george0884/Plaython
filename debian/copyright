@@ -9,11 +9,20 @@ License: GPL-3
  /usr/share/common-licenses/GPL-3.
 
 Files: vendor/PySide6/* vendor/shiboken6/*
+Comment: Qt lleva dentro otras bibliotecas libres (ICU, PNG, JPEG, WebP, FreeType, HarfBuzz...). Sus autores y
+ licencias están en /usr/share/doc/plaython/qt.txt.gz y pyside6.txt.gz.
 Copyright: The Qt Company Ltd.
 License: LGPL-3
- Código fuente: https://code.qt.io/cgit/pyside/pyside-setup.git
+ Código fuente, con la versión de vendor/pyside6_essentials-*.dist-info:
+ https://download.qt.io/archive/qt/ y
+ https://download.qt.io/official_releases/QtForPython/pyside6/
  En los sistemas Debian el texto completo está en
  /usr/share/common-licenses/LGPL-3.
+
+Files: vendor/PySide6/Qt/lib/libicu*
+Copyright: Unicode, Inc. y otros
+License: MIT
+ El texto completo está en /usr/share/doc/plaython/qt.txt.gz.
 
 Files: vendor/mpv.py
 Copyright: 2017-2024 Sebastian Götte <code@jaseg.net>

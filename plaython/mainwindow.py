@@ -99,6 +99,7 @@ PASSTHROUGH_NAMES = {
     "optical": "Directo al receptor por cable óptico",
 }
 ATMOS_NAMES = {"hdmi": "Directo al receptor por HDMI (con Atmos)"}
+CREDITS = "https://github.com/george0884/Plaython/blob/main/CREDITOS.md"
 CODEC_FAMILY_NAMES = {"dolby": "Dolby", "dts": "DTS"}
 CROSSFADES = {"No (sin pausas)": 0, **{f"{seconds} segundos": seconds for seconds in (2, 4, 6, 8, 12)}}
 SLEEP = {"No": 0, "Al acabar la pista": -1, "15 minutos": 15, "30 minutos": 30, "1 hora": 60, "2 horas": 120}
@@ -160,9 +161,9 @@ class MainWindow(QMainWindow):
         self._cover_wanted: dict | None = None
         self._update_thread: UpdateThread | None = None
         self.online_covers = settings.value("online_covers", True, type=bool)
-        self.cover_folder = os.path.join(
-            QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation), "covers"
-        )
+        cache = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation)
+        self.cover_folder = os.path.join(cache, "caratulas")
+        covers.forget_old(os.path.join(cache, "covers"))
         self._scan_again = False
         self._equalizer: EqualizerDialog | None = None
         self._covers: dict[str, QIcon] = {}
@@ -1584,7 +1585,12 @@ class MainWindow(QMainWindow):
             self,
             "Acerca de Plaython",
             f"<b>Plaython {__version__}</b><br>Reproductor de música y vídeo de código abierto."
-            "<br><br>© 2026 george0884<br>Licencia GPL-3.0",
+            "<br><br>© 2026 george0884<br>Software libre con licencia GPL-3.0, sin ninguna garantía."
+            "<br><br>Funciona gracias a mpv, FFmpeg, Qt, PySide6, python-mpv y mutagen."
+            "<br>Carátulas de internet: MusicBrainz y Cover Art Archive."
+            f'<br><a style="color:{theme["accent"]}" href="{CREDITS}">Créditos y licencias</a>'
+            "<br><br><small>Dolby, DTS y los demás nombres son marcas de sus propietarios, "
+            "sin relación con este proyecto.</small>",
         )
 
     # Sesión

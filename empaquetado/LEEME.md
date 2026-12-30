@@ -8,6 +8,8 @@ Cómo se publica Plaython. Quien solo usa el programa no necesita nada de esto.
 | `../debian/` y `armar-deb.sh` | El paquete .deb |
 | `armar-repo-debian.sh` | El repositorio apt firmado y la web (`docs/`), para GitHub Pages |
 | `armar-appimage.sh` y `appimage.py` | La AppImage |
+| `licencias.sh` y `licencias/` | Las licencias que van dentro y la lista del código fuente (`.fuentes.txt`) |
+| `subir-ppa.sh` y `ppa/` | El paquete para el PPA de Launchpad, y cómo se sube |
 | `arch/PKGBUILD` | El molde del paquete de Arch |
 | `dependencias.txt` y `bajar-dependencias.sh` | Lo que va incluido (Qt para Python), con versión y suma fijas |
 | `probar.sh` | Abre un Plaython instalado y comprueba que arranca |
@@ -50,7 +52,31 @@ bash empaquetado/armar-deb.sh         # salida/plaython_X.Y.Z_amd64.deb
 bash empaquetado/armar-appimage.sh    # salida/Plaython-X.Y.Z-x86_64.AppImage (en Ubuntu 24.04)
 ```
 
-## Más adelante: Launchpad
+## Launchpad (PPA para Ubuntu 26.04 y posteriores)
 
-La carpeta `debian/` ya sirve de base. Launchpad arma sin conexión, así que hay que subir `vendor/` dentro del código
-fuente; en Ubuntu 26.04 se puede usar el PySide6 de sus repositorios y no incluir nada.
+En Ubuntu 26.04 y 26.10, PySide6, python-mpv y mutagen están en los repositorios, así que el paquete del PPA no lleva
+nada incluido. Ubuntu 24.04 y Debian 12 no tienen PySide6: para ellos sigue el repositorio apt de la web.
+
+**Una sola vez.** La cuenta, la clave GPG y su registro son los mismos de Linux Ultimate Tools. Solo falta crear el PPA:
+en [tu perfil de Launchpad](https://launchpad.net/~theonex) → *Create a new PPA*, con `plaython` como *URL* y `Plaython`
+como nombre visible. La descripción, en inglés y español, está en [ppa/descripcion.txt](ppa/descripcion.txt).
+
+**En cada versión**, después de publicarla en GitHub y desde tu PC, con `main` al día:
+
+```bash
+bash empaquetado/subir-ppa.sh --probar    # opcional: arma el .deb para probarlo antes
+bash empaquetado/subir-ppa.sh             # firma y sube
+```
+
+Launchpad arma los paquetes en unos minutos y avisa por correo. Si una subida falla, se repite con `REV=2`. Tu nombre y
+el correo de la clave quedan a la vista en el PPA.
+
+Quien lo instala:
+
+```bash
+sudo add-apt-repository ppa:theonex/plaython
+sudo apt install plaython
+```
+
+Si alguien tiene también el repositorio de la web, manda el de la web: su número es mayor (`0.8.0` frente a
+`0.8.0~resolute1`).
