@@ -2,8 +2,9 @@
 %:
 	dh $@
 
-# vendor/ lo deja listo empaquetado/bajar-dependencias.sh: aquí no se baja nada
+# vendor/ lo deja listo empaquetado/bajar-dependencias.sh: aquí no se baja nada. En el PPA llega como vendor.tar
 override_dh_auto_install:
+	if [ -f vendor.tar ]; then tar -xf vendor.tar; fi
 	test -d vendor || { echo "Falta vendor/: corre antes empaquetado/bajar-dependencias.sh"; exit 1; }
 	$(MAKE) install PREFIX=/usr DESTDIR=$(CURDIR)/debian/plaython CANAL=apt VENDOR=vendor
 

@@ -26,7 +26,7 @@ un solo programa.
 | Sistema | Cómo | Versiones nuevas |
 | --- | --- | --- |
 | Debian 12+, Ubuntu 24.04+ y derivadas | [Repositorio apt](#debian-ubuntu-y-derivadas) | Con las actualizaciones del sistema |
-| Ubuntu 26.04+ y derivadas | [PPA de Launchpad](#ubuntu-2604-o-posterior-ppa) | Con las actualizaciones del sistema |
+| Ubuntu 24.04, 26.04, 26.10 y derivadas | [PPA de Launchpad](#ubuntu-ppa) | Con las actualizaciones del sistema |
 | Fedora, openSUSE y otras | [AppImage](#otras-distribuciones) | Avisa el programa |
 | Arch y derivadas | [Paquete `.pkg.tar.zst`](#otras-distribuciones) | Avisa el programa |
 | Cualquiera de ellas | [Desde el código](#desde-el-código) | Con `git pull` |
@@ -47,17 +47,17 @@ Las versiones nuevas llegan solas con las actualizaciones del sistema (Discover,
 Si antes lo instalaste con `./install.sh`, quita esa copia con `./install.sh --uninstall`: tendría prioridad sobre esta.
 La biblioteca y los ajustes se conservan.
 
-### Ubuntu 26.04 o posterior: PPA
+### Ubuntu: PPA
 
-Otra forma, más corta, con el [PPA de Launchpad](https://launchpad.net/~theonex/+archive/ubuntu/plaython). Usa el Qt de
-los repositorios de Ubuntu, en lugar de traer el suyo:
+Otra forma, más corta, para Ubuntu 24.04, 26.04, 26.10 y sus derivadas, con el
+[PPA de Launchpad](https://launchpad.net/~theonex/+archive/ubuntu/plaython):
 
 ```bash
 sudo add-apt-repository ppa:theonex/plaython
 sudo apt install plaython
 ```
 
-Elige una de las dos. En Ubuntu 24.04 y Debian, el repositorio de arriba.
+Elige una de las dos. En Debian, el repositorio de arriba.
 
 ### Otras distribuciones
 
