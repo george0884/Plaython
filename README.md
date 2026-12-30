@@ -10,6 +10,10 @@ las herramientas de vídeo de VLC.
 
 ![Tema clásico con visualización](docs/clasico.webp)
 
+![Las seis vistas: barras, barras clásicas, espectro, ondas, osciloscopio y carátula](docs/visualizaciones.webp)
+
+![Carátula encontrada en internet](docs/caratula.webp)
+
 ## Qué hace
 
 **Biblioteca**
