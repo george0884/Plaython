@@ -54,6 +54,7 @@ from .playlists import read_m3u, write_m3u
 from .playqueue import REPEAT_ALL, REPEAT_OFF, REPEAT_ONE
 from .widgets import (
     THEMES,
+    ClickLabel,
     ClickSlider,
     CoverWidget,
     TrackModel,
@@ -244,8 +245,8 @@ class MainWindow(QMainWindow):
         self.cover = CoverWidget()
         self.cover.show_track(None, None)
         self.now_playing = QStackedWidget()
-        self.now_playing.addWidget(self.cover)
-        for video in (*self.videos, self.visual):
+        self.now_playing.addWidget(self._build_music_page())
+        for video in self.videos:
             self.now_playing.addWidget(video)
         self.pages = QStackedWidget()
         self.pages.addWidget(self.browser)
@@ -289,6 +290,35 @@ class MainWindow(QMainWindow):
         layout.addWidget(self._build_transport())
         self.setCentralWidget(central)
 
+    def _build_music_page(self) -> QWidget:
+        """La carátula y, si está encendida, la visualización debajo con sus controles."""
+        self.visual_name = QLabel()
+        self.visual_name.setMinimumWidth(130)
+        self.visual_name.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.visual_previous = tool_button("back", "Visualización anterior", 14)
+        self.visual_next = tool_button("forward", "Visualización siguiente (Ctrl+K)", 14)
+        self.visual_expand = tool_button("expand", "Ampliar la visualización", 14)
+        bar = QHBoxLayout()
+        bar.setContentsMargins(8, 2, 8, 2)
+        bar.addStretch()
+        for widget in (self.visual_previous, self.visual_name, self.visual_next, self.visual_expand):
+            bar.addWidget(widget)
+        bar.addStretch()
+        self.visual_panel = QWidget()
+        layout = QVBoxLayout(self.visual_panel)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self.visual, 1)
+        layout.addLayout(bar)
+        self.visual_panel.hide()
+        self.music_page = QWidget()
+        layout = QVBoxLayout(self.music_page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self.cover, 2)
+        layout.addWidget(self.visual_panel, 1)
+        return self.music_page
+
     @property
     def video(self) -> VideoWidget:
         """La superficie del plato que suena."""
@@ -305,7 +335,7 @@ class MainWindow(QMainWindow):
         progress.addWidget(self.seek, 1)
         progress.addWidget(self.total)
 
-        self.thumb = QLabel()
+        self.thumb = ClickLabel("Ver la canción en primer plano (Ctrl+2)")
         self.thumb.setFixedSize(48, 48)
         self.thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.info = QLabel()
@@ -331,7 +361,7 @@ class MainWindow(QMainWindow):
         self.volume.setFixedWidth(100)
         self.volume.setAccessibleName("Volumen")
         self.equalizer_button = tool_button("equalizer", "Ecualizador (Ctrl+E)")
-        self.visualization_button = tool_button("visualization", "Visualización: ninguna (Ctrl+K)")
+        self.visualization_button = tool_button("visualization", "Mostrar la visualización")
         self.queue_button = tool_button("queue", "Mostrar la cola")
         self.mini_button = tool_button("mini", "Modo compacto")
         self.fullscreen_button = tool_button("fullscreen", "Pantalla completa")
@@ -480,6 +510,8 @@ class MainWindow(QMainWindow):
         names = {"Ninguna (carátula)": "", **{name: name for name in VISUALIZATIONS}}
         saved = self.settings.value("visualization", "")
         self.player.visualization = saved if saved in VISUALIZATIONS else ""
+        last = self.player.visualization or self.settings.value("last_visualization", "")
+        self._last_visualization = last if last in VISUALIZATIONS else next(iter(VISUALIZATIONS))
         submenu = menu.addMenu("Visualización")
         self.visualization_actions = self._choices(submenu, names, self.player.visualization, self.set_visualization)
         submenu.addSeparator()
@@ -530,7 +562,11 @@ class MainWindow(QMainWindow):
         self.mute_button.clicked.connect(self.toggle_mute)
         self.volume.valueChanged.connect(self._on_volume)
         self.equalizer_button.clicked.connect(self.show_equalizer)
-        self.visualization_button.clicked.connect(self.next_visualization)
+        self.visualization_button.clicked.connect(self.toggle_visualization)
+        self.visual_previous.clicked.connect(lambda: self.next_visualization(-1))
+        self.visual_next.clicked.connect(lambda: self.next_visualization())
+        self.visual_expand.clicked.connect(lambda: self._expand_visual(self.cover.isVisible()))
+        self.thumb.clicked.connect(self.show_cover)
         self.queue_button.clicked.connect(self.queue_action.toggle)
         self.mini_button.clicked.connect(self.toggle_mini)
         self.fullscreen_button.clicked.connect(self.toggle_fullscreen)
@@ -707,6 +743,20 @@ class MainWindow(QMainWindow):
 
     def show_now_playing(self) -> None:
         self.pages.setCurrentWidget(self.now_playing)
+
+    def show_cover(self) -> None:
+        """La canción que suena, con la carátula en primer plano."""
+        if self._mini:
+            self.toggle_mini()
+        self._expand_visual(False)
+        self.show_now_playing()
+
+    def _expand_visual(self, expanded: bool) -> None:
+        """Deja la visualización sola, sin la carátula, o vuelve a mostrar las dos."""
+        self.cover.setVisible(not expanded)
+        tip = "Mostrar la carátula" if expanded else "Ampliar la visualización"
+        self.visual_expand.setToolTip(tip)
+        self.visual_expand.setAccessibleName(tip)
 
     # Pistas
 
@@ -1016,17 +1066,19 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"{track['title']} – Plaython")
 
     def _show_surface(self, has_video: bool = False) -> None:
-        """Vídeo o visualización si los hay; si no, la carátula."""
+        """El vídeo si lo hay; si no, la carátula, con la visualización debajo si está encendida."""
         track = self.player.current
-        surface = self.cover
+        surface = self.music_page
         if self.player.active and track and (has_video or track["kind"] == "video"):
             surface = self.video
-        elif self.player.visualizing:
-            surface = self.visual
         # mpv exige que la superficie exista antes de abrir un archivo con imagen.
         self.video.prepare()
-        if surface is self.visual:
+        visualizing = surface is self.music_page and self.player.visualizing
+        if visualizing:
             self.visual.prepare()
+        else:
+            self._expand_visual(False)
+        self.visual_panel.setVisible(visualizing)
         self.now_playing.setCurrentWidget(surface)
 
     def _on_loaded(self) -> None:
@@ -1107,31 +1159,44 @@ class MainWindow(QMainWindow):
         self.repeat_button.setToolTip(f"Repetir: {names[mode]}")
 
     def set_visualization(self, name: str) -> None:
+        if name:
+            self._last_visualization = name
+            self.settings.setValue("last_visualization", name)
         self.settings.setValue("visualization", name)
         self.visual.prepare()
         self.player.set_visualization(name)
         self._show_surface()
         self._mark_visualization()
 
-    def next_visualization(self) -> None:
-        """Pasa a la siguiente visualización; después de la última vuelve a la carátula."""
-        order = ["", *VISUALIZATIONS]
-        current = self.player.visualization if self.player.visualization in order else ""
-        self.set_visualization(order[(order.index(current) + 1) % len(order)])
+    def toggle_visualization(self) -> None:
+        """Enciende la última visualización elegida o la apaga y deja solo la carátula."""
+        self.set_visualization("" if self.player.visualization else self._last_visualization)
+
+    def next_visualization(self, step: int = 1) -> None:
+        """Cambia de visualización; si está apagada, la enciende."""
+        if not self.player.visualization:
+            self.toggle_visualization()
+            return
+        order = list(VISUALIZATIONS)
+        self.set_visualization(order[(order.index(self.player.visualization) + step) % len(order)])
 
     def _mark_visualization(self) -> None:
         name = self.player.visualization
         if name in self.visualization_actions:
             self.visualization_actions[name].setChecked(True)
         self.visualization_button.setIcon(icon("visualization", bool(name)))
-        self.visualization_button.setToolTip(f"Visualización: {name.lower() or 'ninguna'} (Ctrl+K)")
+        self.visualization_button.setToolTip(
+            f"Quitar la visualización ({name.lower()})" if name else "Mostrar la visualización"
+        )
+        self.visual_name.setText(name)
 
     def set_theme(self, name: str) -> None:
         self._theme = name
         self.settings.setValue("theme", name)
         QApplication.instance().setStyleSheet(stylesheet(name))
-        for button in self.transport.findChildren(QToolButton) + [self.back]:
-            button.setIcon(icon(button.property("icon_name")))
+        for button in self.findChildren(QToolButton):
+            if name := button.property("icon_name"):  # Qt añade a la ventana botones suyos
+                button.setIcon(icon(name))
         self.mute_button.setIcon(icon("muted" if self._muted else "volume"))
         self._mark_visualization()
         self.set_shuffle_icon()

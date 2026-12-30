@@ -5,7 +5,7 @@ from PySide6.QtCore import QAbstractTableModel, QByteArray, QRectF, QSize, Qt, S
 from PySide6.QtGui import QColor, QFont, QIcon, QLinearGradient, QOpenGLContext, QPainter, QPixmap
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QSlider, QStyle, QStyleOptionSlider, QToolButton, QWidget
+from PySide6.QtWidgets import QLabel, QSlider, QStyle, QStyleOptionSlider, QToolButton, QWidget
 
 from .library import matches
 from .media import format_time
@@ -130,6 +130,8 @@ _SHAPES = {
     "visualization": '<path d="M2 11h2v2H2zM6 8h2v8H6zM10 4h2v16h-2zM14 7h2v10h-2zM18 10h2v4h-2z"/>',
     "queue": '<path d="M3 5h18v2H3zM3 11h11v2H3zM3 17h11v2H3zM17 11l5 4-5 4z"/>',
     "mini": '<path d="M3 5h18v14H3z" fill="none" stroke="C" stroke-width="2"/><path d="M11 12h8v5h-8z"/>',
+    "forward": '<path d="M10 5l7 7-7 7" fill="none" stroke="C" stroke-width="2.5"/>',
+    "expand": '<path d="M7 10l5-5 5 5M7 14l5 5 5-5" fill="none" stroke="C" stroke-width="2"/>',
     "back": '<path d="M14 5l-7 7 7 7" fill="none" stroke="C" stroke-width="2.5"/>',
 }
 
@@ -242,8 +244,27 @@ class VideoWidget(QOpenGLWidget):
             self.clicked.emit()
 
 
+class ClickLabel(QLabel):
+    """Etiqueta que se puede pulsar, como la carátula pequeña."""
+
+    clicked = Signal()
+
+    def __init__(self, tip: str, parent=None):
+        super().__init__(parent)
+        self.setToolTip(tip)
+        self.setAccessibleName(tip)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def mousePressEvent(self, event) -> None:
+        event.accept()
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.clicked.emit()
+
+
 class CoverWidget(QWidget):
-    """Carátula grande con los datos de la pista, para la música sin visualización."""
+    """Carátula grande con los datos de la pista, para la música."""
 
     double_clicked = Signal()
 

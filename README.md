@@ -33,7 +33,7 @@ las herramientas de vídeo de VLC.
 - Detecta y muestra los canales de cada pista: mono, estéreo, 2.1, 5.1, 7.1…
 - Formato, calidad, bits, muestreo y bitrate en pequeño bajo el título
 - Dolby Digital, Dolby Digital Plus, TrueHD y DTS, decodificados o directos al receptor
-- Cinco visualizaciones: barras, barras clásicas (bloques de colores y topes que bajan, como en los 90), espectro, ondas y osciloscopio
+- Cinco visualizaciones: barras, barras clásicas (bloques de colores y topes que bajan, como en los 90), espectro, ondas y osciloscopio. Se ven debajo de la carátula; el botón junto al ecualizador las enciende y apaga
 - Cola que se reordena arrastrando, aleatorio y repetición
 - Radio y otros flujos por URL
 
@@ -84,7 +84,8 @@ plaython cancion.mp3 ~/Vídeos     # archivos, carpetas, listas M3U o URL
 | `,` `.` | Fotograma anterior y siguiente |
 | `Ctrl+R` | Marcar y repetir un tramo A-B |
 | `Ctrl+E` | Ecualizador |
-| `Ctrl+K` | Siguiente visualización (barras, barras clásicas, espectro, ondas, osciloscopio o carátula) |
+| `Ctrl+K` | Siguiente visualización (barras, barras clásicas, espectro, ondas u osciloscopio) |
+| `Ctrl+2` | La canción en primer plano; también con un clic en la carátula pequeña |
 | `Ctrl+I` | Imagen, subtítulos y sincronía |
 | `Ctrl+3` | Modo compacto |
 | `Ctrl+F` | Buscar |
