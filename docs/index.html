@@ -6,6 +6,7 @@
 <title>Plaython: reproductor de música y vídeo para Linux</title>
 <meta name="description" content="Reproductor libre de música y vídeo para Linux, con biblioteca, ecualizador, fundido entre canciones, reproducción sin pausas y casi cualquier formato.">
 <meta name="theme-color" content="#0f1217">
+<link rel="canonical" href="https://george0884.github.io/Plaython/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es">
 <meta property="og:title" content="Plaython">
@@ -102,6 +103,20 @@
       <div class="presets" id="presets" role="group" aria-label="Ajustes predefinidos"></div>
     </div>
     <div class="bands" id="bands"></div>
+    <div class="columns">
+      <div>
+        <h3>Envolvente</h3>
+        <p>Con auriculares, altavoces virtuales a tu alrededor. Con un equipo 5.1 o 7.1, la música estéreo suena en todos los altavoces.</p>
+      </div>
+      <div>
+        <h3>Dolby y DTS</h3>
+        <p>Dolby Digital, Digital Plus, TrueHD y DTS, decodificados en Plaython o directos a tu receptor o barra de sonido.</p>
+      </div>
+      <div>
+        <h3>Sabes qué suena</h3>
+        <p>Formato, calidad, bitrate y canales de cada pista (estéreo, 2.1, 5.1, 7.1), en pequeño bajo el título.</p>
+      </div>
+    </div>
   </section>
 
   <section class="band" id="temas" aria-labelledby="themes-title">
@@ -158,11 +173,26 @@ curl -fsSL https://george0884.github.io/Plaython/plaython.sources | sudo tee /et
 sudo apt update &amp;&amp; sudo apt install plaython</code></pre>
       <button class="button" type="button" id="copy">Copiar</button>
     </div>
-    <p class="hint">Para Fedora, openSUSE y otras hay una AppImage, y para Arch un paquete: están en las <a href="https://github.com/george0884/Plaython/releases/latest">descargas</a>. Para quitarlo, <code>sudo apt remove plaython</code>.</p>
+    <p class="hint">Para quitarlo, <code>sudo apt remove plaython</code>. Tu música no se toca.</p>
+    <div class="columns">
+      <div>
+        <h3>Fedora, openSUSE y otras</h3>
+        <p>Una AppImage: un solo archivo, sin instalar nada. Dale permiso de ejecución y ábrela. <a href="https://github.com/george0884/Plaython/releases/latest">Descargar</a></p>
+      </div>
+      <div>
+        <h3>Arch y derivadas</h3>
+        <p>Un paquete <code>.pkg.tar.zst</code> que se instala con <code>sudo pacman -U</code>. <a href="https://github.com/george0884/Plaython/releases/latest">Descargar</a></p>
+      </div>
+      <div>
+        <h3>Desde el código</h3>
+        <p>Clona el repositorio y ejecuta <code>./install.sh</code>. <a href="https://github.com/george0884/Plaython#desde-el-código">Cómo se hace</a></p>
+      </div>
+    </div>
   </section>
 </main>
 
 <footer>
+  <p>Hecho por <a href="https://george0884.github.io/">Oldtheone</a>: mira también sus otros programas para Linux y bots de Telegram.</p>
   <p>© 2026 george0884. Software libre con licencia <a href="https://github.com/george0884/Plaython/blob/main/LICENSE">GPL-3.0</a>.</p>
   <p>Windows Media, Winamp y VLC son marcas de sus propietarios, sin relación con este proyecto.</p>
 </footer>
