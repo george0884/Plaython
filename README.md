@@ -1,59 +1,38 @@
+<div align="center">
+
+<img src="docs/icon.svg" alt="" width="96">
+
 # Plaython
 
-Reproductor de música y vídeo de código abierto para Linux. Reúne la
-biblioteca de Windows Media Player, los atajos y el aire clásico de Winamp, y
-las herramientas de vídeo de VLC.
+**Toda tu música. Todos tus vídeos. Un solo reproductor, libre y para Linux.**
 
-**[Web del proyecto](https://george0884.github.io/Plaython/)**, con una demostración que suena.
+[![Versión](https://img.shields.io/github/v/release/george0884/Plaython?label=versi%C3%B3n&color=3fa3ff)](https://github.com/george0884/Plaython/releases/latest)
+[![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-3fa3ff)](LICENSE)
+
+[Web con demostración](https://george0884.github.io/Plaython/) ·
+[Instalar](#instalación) ·
+[Descargas](https://github.com/george0884/Plaython/releases/latest) ·
+[Cambios](CHANGELOG.md)
 
 ![Biblioteca de álbumes](docs/noche.webp)
 
-![Tema clásico con visualización](docs/clasico.webp)
+</div>
 
-![Las seis vistas: barras, barras clásicas, espectro, ondas, osciloscopio y carátula](docs/visualizaciones.webp)
-
-![Carátula encontrada en internet](docs/caratula.webp)
-
-## Qué hace
-
-**Biblioteca**
-- Canciones, artistas, álbumes con carátula, géneros y vídeos
-- Búsqueda que ignora acentos y mayúsculas
-- Favoritos, más reproducidas y añadidas recientemente
-- Listas de reproducción, con importación y exportación M3U
-- Editor de etiquetas, para una o varias pistas a la vez
-- Carátulas de internet para las pistas que no traen ninguna (se puede apagar)
-
-**Música**
-- MP3, FLAC, OGG, Opus, M4A, WMA, WAV y casi cualquier otro formato
-- Reproducción sin pausas entre pistas
-- Fundido entre canciones, de 2 a 12 segundos
-- Ecualizador de 10 bandas con ajustes predefinidos
-- Sonido envolvente: altavoces virtuales con auriculares, o salida 5.1 y 7.1 también para el estéreo
-- Detecta y muestra los canales de cada pista: mono, estéreo, 2.1, 5.1, 7.1…
-- Formato, calidad, bits, muestreo y bitrate en pequeño bajo el título
-- Dolby Digital, Dolby Digital Plus, TrueHD y DTS, decodificados o directos al receptor
-- Cinco visualizaciones: barras, barras clásicas (bloques de colores y topes que bajan, como en los 90), espectro, ondas y osciloscopio. Se ven debajo de la carátula; el botón junto al ecualizador las enciende y apaga
-- Cola que se reordena arrastrando, aleatorio y repetición
-- Radio y otros flujos por URL
-
-**Vídeo**
-- MP4, MKV, AVI, WebM, MOV, WMV y más, con aceleración por hardware
-- Subtítulos, pistas de audio y capítulos
-- Brillo, contraste, zoom, giro, proporción y desentrelazado
-- Sincronía de audio y subtítulos, avance por fotogramas y capturas
-
-**Además**
-- Velocidad de 0,5× a 2×, repetición de un tramo A-B y apagado automático
-- Temas Noche, Clásico y Claro, modo compacto y pantalla completa
-- Teclas multimedia y controles del escritorio (MPRIS)
-- Recuerda la cola y la posición al cerrar
+La biblioteca de Windows Media Player, los atajos y el aire clásico de Winamp, y las herramientas de vídeo de VLC, en
+un solo programa.
 
 ## Instalación
 
+| Sistema | Cómo | Versiones nuevas |
+| --- | --- | --- |
+| Debian 12+, Ubuntu 24.04+ y derivadas | [Repositorio apt](#debian-ubuntu-y-derivadas) | Con las actualizaciones del sistema |
+| Fedora, openSUSE y otras | [AppImage](#otras-distribuciones) | Avisa el programa |
+| Arch y derivadas | [Paquete `.pkg.tar.zst`](#otras-distribuciones) | Avisa el programa |
+| Cualquiera de ellas | [Desde el código](#desde-el-código) | Con `git pull` |
+
 ### Debian, Ubuntu y derivadas
 
-Desde Debian 12 y Ubuntu 24.04 (también Kubuntu, Linux Mint 22, Pop!_OS, KDE neon...), en equipos de 64 bits (x86_64):
+Desde Debian 12 y Ubuntu 24.04 (también Kubuntu, Linux Mint 22, Pop!_OS, KDE neon...), en equipos de 64 bits:
 
 ```bash
 sudo apt update && sudo apt install -y curl
@@ -93,6 +72,30 @@ Para actualizar, `git pull` y `./install.sh`. Para desinstalar,
 `./install.sh --uninstall`, que conserva la biblioteca y los ajustes.
 
 En Fedora, algunos formatos necesitan los códecs de RPM Fusion.
+
+## Qué hace
+
+**Biblioteca.** Canciones, artistas, álbumes, géneros y vídeos, con una búsqueda que ignora acentos y mayúsculas.
+Favoritos, más reproducidas, listas M3U y un editor de etiquetas para una pista o para cien. Si falta la carátula, la
+busca en internet.
+
+**Música.** MP3, FLAC, OGG, Opus, M4A, WMA, WAV y casi cualquier otro formato, además de radios por URL. Sin pausas
+entre pistas, o con fundido de 2 a 12 segundos. La cola se ordena arrastrando.
+
+**Sonido.** Ecualizador de 10 bandas, envolvente para auriculares, 5.1 y 7.1, y Dolby y DTS decodificados o directos al
+receptor. Bajo el título se ven el formato, la calidad, el bitrate y los canales de cada pista.
+
+**Vídeo.** MP4, MKV, AVI, WebM, MOV, WMV y más, con aceleración por hardware. Subtítulos, pistas de audio, capítulos,
+ajustes de imagen, avance por fotogramas y capturas.
+
+**A tu manera.** Temas Noche, Clásico y Claro, cinco visualizaciones, modo compacto y pantalla completa. Velocidad de
+0,5× a 2×, repetición de un tramo A-B, apagado automático y teclas multimedia. Al abrirlo, sigues donde lo dejaste.
+
+| Tema clásico | Carátula encontrada en internet |
+| --- | --- |
+| ![Tema clásico con visualización](docs/clasico.webp) | ![Carátula encontrada en internet](docs/caratula.webp) |
+
+![Las seis vistas: barras, barras clásicas, espectro, ondas, osciloscopio y carátula](docs/visualizaciones.webp)
 
 ## Uso
 
@@ -156,6 +159,11 @@ Cómo se arman y publican los paquetes: [empaquetado/LEEME.md](empaquetado/LEEME
 La web está en `docs/`, sin dependencias ni compilación. Para verla en local:
 `python3 -m http.server -d docs`.
 
+## Errores e ideas
+
+Abre un [aviso en GitHub](https://github.com/george0884/Plaython/issues) o escribe por
+[Telegram](https://t.me/The_One_Ultimate_X). Ayuda decir qué distribución usas y qué muestra `plaython --version`.
+
 ## Licencia
 
 [GPL-3.0](LICENSE) © george0884
@@ -164,3 +172,5 @@ Puedes usarlo, estudiarlo, cambiarlo y compartirlo. Si compartes una versión mo
 el aviso de autoría, decir que la cambiaste y cuándo, y publicar su código con la misma licencia.
 
 Las tipografías de la web, Unbounded y Onest, usan la SIL Open Font License.
+
+Hecho en Argentina por [Oldtheone](https://george0884.github.io/).
