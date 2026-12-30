@@ -1,6 +1,5 @@
 """Arranque de la AppImage: libmpv va dentro, no hay que buscarla en el sistema."""
 
-import contextlib
 import ctypes.util
 import os
 import sys
@@ -11,12 +10,22 @@ ctypes.util.find_library = lambda name: _inside if name == "mpv" else _find(name
 
 # El sonido y la aceleración de vídeo dependen de cada equipo: mejor sus bibliotecas. Si falta alguna, la nuestra.
 _spare = os.path.join(sys._MEIPASS, "respaldo")
-for _name in sorted(os.listdir(_spare)):
+
+
+def _load(path: str) -> bool:
     try:
-        ctypes.CDLL(_name, ctypes.RTLD_GLOBAL)
+        ctypes.CDLL(path, ctypes.RTLD_GLOBAL)
     except OSError:
-        with contextlib.suppress(OSError):
-            ctypes.CDLL(os.path.join(_spare, _name), ctypes.RTLD_GLOBAL)
+        return False
+    return True
+
+
+_missing = [name for name in sorted(os.listdir(_spare)) if not _load(name)]
+while _missing:  # unas dependen de otras: se repite mientras se vaya cargando alguna
+    _left = [name for name in _missing if not _load(os.path.join(_spare, name))]
+    if len(_left) == len(_missing):
+        break
+    _missing = _left
 
 from plaython.__main__ import main  # noqa: E402
 
