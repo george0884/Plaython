@@ -22,13 +22,18 @@ VISUALIZATIONS = {
     # Como los reproductores de los 90: barras en bloques verdes, amarillos y rojos según la altura, con el tope
     # que queda arriba y baja de a poco (lagfun recuerda la altura y se apaga; el tope es el borde de lo recordado).
     # Se dibuja el doble de alto y se usa la mitad de arriba: 60 dB en vez de 120, así se mueven con la música.
+    # Todo en una sola cadena y en chico (40x180): una segunda fuente de imagen arranca en 0 y, al adelantar o
+    # recuperar la sesión, tiene que fabricar todos los cuadros hasta ahí y congela la ventana.
     "Barras clásicas": "[aid1]showfreqs=s=40x360:mode=bar:ascale=log:fscale=log:win_size=2048:colors=white,"
-    "crop=40:180:0:0,format=gray,"
-    "lagfun=decay=0.95,geq=lum='if(gte(lum(X\\,Y)\\,250)+gt(lum(X\\,Y)\\,60)*lte(lum(X\\,Y-3)\\,60)\\,255\\,0)',"
-    "scale=1280x720:flags=neighbor,setsar=1,format=gbrp[bars];"
-    "gradients=s=1280x720:c0=0xff2020:c1=0xffd000:c2=0x20e040:x0=0:y0=0:x1=0:y1=719:nb_colors=3:speed=0.00001:r=30,"
-    "drawgrid=w=32:h=12:t=3:c=black,format=gbrp[leds];"
-    "[bars][leds]blend=all_mode=multiply:shortest=1,format=yuv420p[vo]",
+    "crop=40:180:0:0,format=gray,lagfun=decay=0.95,"
+    "geq=lum='if(gte(lum(X\\,Y)\\,250)+gt(lum(X\\,Y)\\,60)*lte(lum(X\\,Y-3)\\,60)\\,255\\,0)',format=gbrp,"
+    # Rojo arriba, amarillo al medio, verde abajo
+    "geq=r='r(X\\,Y)/255*if(lt(Y\\,H/2)\\,255\\,255-223*(2*Y/H-1))'"
+    ":g='g(X\\,Y)/255*if(lt(Y\\,H/2)\\,32+176*2*Y/H\\,208+16*(2*Y/H-1))'"
+    ":b='b(X\\,Y)/255*if(lt(Y\\,H/2)\\,32-32*2*Y/H\\,64*(2*Y/H-1))',"
+    # Bloques: una línea negra cada 4 columnas y cada 3 filas, y después se agranda sin suavizar
+    "scale=160x180:flags=neighbor,drawgrid=w=4:h=3:t=1:c=black,"
+    "scale=1280x720:flags=neighbor,setsar=1,format=yuv420p[vo]",
     "Espectro": "[aid1]showcqt=s=1280x720:r=30:axis=0,format=yuv420p[vo]",
     "Ondas": "[aid1]showwaves=s=1280x720:mode=cline:r=30:colors=0x3aa0ff|0x7ee0ff,format=yuv420p[vo]",
     "Osciloscopio": "[aid1]avectorscope=s=720x720:r=30:zoom=2:rc=40:gc=160:bc=255,format=yuv420p[vo]",
