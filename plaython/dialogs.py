@@ -1,8 +1,7 @@
-"""Ventanas auxiliares: ecualizador, etiquetas y carpetas."""
+"""Ventanas auxiliares: imagen y sincronía, etiquetas y carpetas."""
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -17,65 +16,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from .engine import EQ_BANDS, EQ_PRESETS
 from .library import Library
 from .media import read_tags, write_tags
-
-CUSTOM = "Personalizado"
-
-
-class EqualizerDialog(QDialog):
-    changed = Signal(list)
-
-    def __init__(self, gains: list[int], parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("Ecualizador")
-        self.presets = QComboBox()
-        self.presets.addItems([*EQ_PRESETS, CUSTOM])
-        self.presets.textActivated.connect(self._apply_preset)
-        self.sliders = []
-        bands = QHBoxLayout()
-        for freq, gain in zip(EQ_BANDS, gains, strict=True):
-            slider = QSlider(Qt.Orientation.Vertical)
-            slider.setRange(-12, 12)
-            slider.setValue(gain)
-            slider.setMinimumHeight(170)
-            name = f"{freq // 1000}k" if freq >= 1000 else str(freq)
-            slider.setAccessibleName(f"{name} Hz")
-            value = QLabel(f"{gain:+d}")
-            slider.valueChanged.connect(lambda v, label=value: label.setText(f"{v:+d}"))
-            slider.valueChanged.connect(self._on_slider)
-            column = QVBoxLayout()
-            column.addWidget(value, alignment=Qt.AlignmentFlag.AlignHCenter)
-            column.addWidget(slider, alignment=Qt.AlignmentFlag.AlignHCenter)
-            column.addWidget(QLabel(name), alignment=Qt.AlignmentFlag.AlignHCenter)
-            bands.addLayout(column)
-            self.sliders.append(slider)
-        layout = QVBoxLayout(self)
-        layout.addWidget(self.presets)
-        layout.addLayout(bands)
-        self._loading = False
-        self._show_preset_name()
-
-    def gains(self) -> list[int]:
-        return [slider.value() for slider in self.sliders]
-
-    def _show_preset_name(self) -> None:
-        current = tuple(self.gains())
-        self.presets.setCurrentText(next((n for n, g in EQ_PRESETS.items() if g == current), CUSTOM))
-
-    def _apply_preset(self, name: str) -> None:
-        if name in EQ_PRESETS:
-            self._loading = True
-            for slider, gain in zip(self.sliders, EQ_PRESETS[name], strict=True):
-                slider.setValue(gain)
-            self._loading = False
-            self.changed.emit(self.gains())
-
-    def _on_slider(self) -> None:
-        if not self._loading:
-            self._show_preset_name()
-            self.changed.emit(self.gains())
 
 
 class AdjustDialog(QDialog):

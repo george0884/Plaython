@@ -6,17 +6,8 @@ import math
 import mpv
 from PySide6.QtCore import QElapsedTimer, QObject, QTimer, Signal
 
-EQ_BANDS = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
-EQ_PRESETS = {
-    "Plano": (0,) * 10,
-    "Rock": (5, 4, 2, 0, -1, -1, 1, 3, 4, 5),
-    "Pop": (-1, 1, 3, 4, 3, 1, 0, -1, -1, -1),
-    "Jazz": (3, 2, 1, 2, -1, -1, 0, 1, 2, 3),
-    "Clásica": (4, 3, 2, 1, 0, 0, 0, 2, 3, 4),
-    "Electrónica": (5, 4, 1, 0, -2, 1, 0, 1, 4, 5),
-    "Graves": (7, 6, 5, 3, 1, 0, 0, 0, 0, 0),
-    "Voz": (-3, -2, 0, 2, 4, 4, 3, 2, 0, -1),
-}
+from .equalizer import eq_filter
+
 VISUALIZATIONS = {
     "Barras": "[aid1]showfreqs=s=1280x720:mode=bar:ascale=log:fscale=log:win_size=2048"
     ":colors=0x3aa0ff|0x7ee0ff,format=yuv420p[vo]",
@@ -56,18 +47,6 @@ CODEC_NAMES = {"ac3": "Dolby Digital", "eac3": "Dolby Digital Plus", "truehd": "
 FORMAT_NAMES = {"vorbis": "Vorbis", "opus": "Opus", "wavpack": "WavPack", "wmav2": "WMA", "wmapro": "WMA Pro"}
 LOSSLESS = frozenset(("flac", "alac", "wavpack", "ape", "tta", "truehd", "mlp", "wmalossless"))
 END_EOF, END_ERROR = 0, 4
-
-
-def eq_filter(gains) -> str:
-    """Filtro de mpv para el ecualizador; vacío si todas las bandas están a cero."""
-    bands = [
-        f"equalizer=f={freq}:width_type=o:width=1:g={gain}" for freq, gain in zip(EQ_BANDS, gains, strict=True) if gain
-    ]
-    if not bands:
-        return ""
-    # Baja el volumen lo mismo que sube la banda más alta, para no distorsionar.
-    headroom = max(0, *gains)
-    return f"lavfi=[volume=-{headroom}dB,{','.join(bands)}]"
 
 
 def layout_name(layout: str, channels: int) -> str:
@@ -379,8 +358,8 @@ class Engine(QObject):
         self.set_option("speed", speed)
         self.visualizer.mpv.speed = speed
 
-    def set_equalizer(self, gains) -> None:
-        self._equalizer = eq_filter(gains)
+    def set_equalizer(self, state: dict) -> None:
+        self._equalizer = eq_filter(state)
         self._apply_filters(*self.decks)
 
     def set_surround(self, mode: str) -> None:

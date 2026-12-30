@@ -51,7 +51,8 @@ La biblioteca y los ajustes se conservan.
 En la [última versión publicada](https://github.com/george0884/Plaython/releases/latest):
 
 - **AppImage**, para cualquier distribución reciente (glibc 2.39 o posterior: Fedora 40, openSUSE Tumbleweed...). Dale
-  permiso de ejecución (`chmod +x Plaython-*.AppImage`) y ábrela.
+  permiso de ejecución (`chmod +x Plaython-*.AppImage`) y ábrela. La primera vez ofrece instalarse como aplicación:
+  queda en el menú y en «Abrir con…», sin contraseña. También está en **Ayuda → Instalar como aplicación**.
 - **Arch** y derivadas: baja el `.pkg.tar.zst` e instálalo con `sudo pacman -U plaython-*.pkg.tar.zst`.
 
 En estas, el programa avisa cuando hay una versión nueva; se apaga en **Ayuda → Avisar de versiones nuevas**. Para
@@ -82,7 +83,7 @@ busca en internet.
 **Música.** MP3, FLAC, OGG, Opus, M4A, WMA, WAV y casi cualquier otro formato, además de radios por URL. Sin pausas
 entre pistas, o con fundido de 2 a 12 segundos. La cola se ordena arrastrando.
 
-**Sonido.** Ecualizador de 10 bandas, envolvente para auriculares, 5.1 y 7.1, y Dolby y DTS decodificados o directos al
+**Sonido.** Ecualizador de 31 bandas con curva y ajustes propios, envolvente para auriculares, 5.1 y 7.1, y Dolby y DTS decodificados o directos al
 receptor. Bajo el título se ven el formato, la calidad, el bitrate y los canales de cada pista.
 
 **Vídeo.** MP4, MKV, AVI, WebM, MOV, WMV y más, con aceleración por hardware. Subtítulos, pistas de audio, capítulos,
@@ -94,6 +95,8 @@ ajustes de imagen, avance por fotogramas y capturas.
 | Tema clásico | Carátula encontrada en internet |
 | --- | --- |
 | ![Tema clásico con visualización](docs/clasico.webp) | ![Carátula encontrada en internet](docs/caratula.webp) |
+
+![Ecualizador de 31 bandas con su curva](docs/ecualizador.webp)
 
 ![Las seis vistas: barras, barras clásicas, espectro, ondas, osciloscopio y carátula](docs/visualizaciones.webp)
 
@@ -122,10 +125,16 @@ plaython cancion.mp3 ~/Vídeos     # archivos, carpetas, listas M3U o URL
 | `Ctrl+3` | Modo compacto |
 | `Ctrl+F` | Buscar |
 
+Para abrir una canción o un vídeo desde el gestor de archivos: clic derecho → **Abrir con… → Plaython**. Si quieres
+que sea siempre el que los abra, marca ahí mismo la casilla de recordar la elección.
+
 ## Ecualizador, envolvente y Dolby
 
 Están en el menú **Sonido**. El ecualizador también se abre con el botón que hay junto al volumen.
 
+- **Ecualizador**: 31 bandas de tercio de octava, o 15 y 10 si prefieres algo más simple. Mueve los controles o arrastra
+  sobre la curva para dibujarla; con doble clic, una banda vuelve a cero. **Guardar…** conserva tu curva con un nombre y
+  **Evitar distorsión** baja el volumen justo lo que la curva sube.
 - **Sonido envolvente → Auriculares** coloca altavoces virtuales alrededor. **Altavoces 5.1** y **7.1** reparten el
   estéreo entre todos los altavoces; lo que ya viene en varios canales suena tal cual.
 - **Dolby y DTS → Decodificar en Plaython** vale para cualquier equipo. De Dolby Atmos suenan sus canales normales,

@@ -2,10 +2,12 @@ import json
 import os
 import random
 import wave
+from pathlib import Path
 
 import pytest
 
-from plaython.engine import EQ_PRESETS, eq_filter, fade_volumes, layout_name, quality_text, surround_filter
+from plaython import __version__, equalizer, integration, media, updates
+from plaython.engine import fade_volumes, layout_name, quality_text, surround_filter
 from plaython.library import Library, matches
 from plaython.media import format_time, read_quality, read_tags, read_track, to_path, write_tags
 from plaython.playlists import read_m3u, write_m3u
@@ -180,9 +182,6 @@ def test_helpers():
     assert format_time(None) == "0:00"
     assert format_time(3725) == "1:02:05"
     assert to_path("file:///a/b%20c.mp3") == "/a/b c.mp3"
-    assert eq_filter(EQ_PRESETS["Plano"]) == ""
-    assert "volume=-5dB" in eq_filter(EQ_PRESETS["Rock"])
-    assert all(len(gains) == 10 for gains in EQ_PRESETS.values())
 
 
 def test_channel_layout_names():
@@ -335,3 +334,91 @@ def test_version_comparison():
     assert not newer("0.9.9", "0.10.0") and not newer("0.6.0", "0.6.0")
     assert not newer("", "0.6.0") and not newer("beta", "0.6.0")
     assert channel() == "fuente"
+
+
+def test_every_format_is_offered_in_open_with():
+    """Cada extensión que reproduce tiene su tipo en el lanzador, con el nombre que usa este sistema."""
+    globs = Path("/usr/share/mime/globs2")
+    if not globs.exists():
+        pytest.skip("hace falta shared-mime-info")
+    known = {}
+    for line in globs.read_text().splitlines():
+        if not line.startswith("#"):
+            _, mime, pattern = line.split(":")[:3]
+            known.setdefault(pattern.lower(), set()).add(mime)
+    text = (Path(__file__).parents[1] / "plaython.desktop").read_text()
+    (ours,) = [set(line[9:].split(";")) for line in text.splitlines() if line.startswith("MimeType=")]
+    missing = [
+        ext for ext in media.MEDIA_EXTS | media.PLAYLIST_EXTS if "*" + ext in known and not known["*" + ext] & ours
+    ]
+    assert not missing
+
+
+def test_appimage_installs_as_an_application(tmp_path, monkeypatch):
+    home = tmp_path / "ca $a%"
+    here = tmp_path / "app"
+    here.mkdir()
+    root = Path(__file__).parents[1]
+    (here / "plaython.svg").write_bytes((root / "plaython/plaython.svg").read_bytes())
+    (here / "plaython.desktop").write_bytes((root / "plaython.desktop").read_bytes())
+    image = tmp_path / "Plaython.AppImage"
+    image.write_text("nueva")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    monkeypatch.setenv("APPIMAGE", str(image))
+    monkeypatch.setattr(integration, "HERE", here)
+    monkeypatch.setattr(integration, "SYSTEM", ())
+    monkeypatch.setattr(updates, "channel", lambda: "appimage")
+    old = tmp_path / "venv"  # lo que deja ./install.sh: un enlace que no hay que seguir
+    old.write_text("vieja")
+    integration.binary().parent.mkdir(parents=True)
+    integration.binary().symlink_to(old)
+
+    assert integration.available() and integration.pending() and not integration.installed()
+    integration.install()
+    assert integration.binary().read_text() == "nueva" and old.read_text() == "vieja"
+    assert os.access(integration.binary(), os.X_OK) and integration.icon().exists()
+    assert integration.installed() == __version__ and not integration.pending()
+    text = integration.launcher().read_text()
+    assert f'Exec="{tmp_path}/ca \\\\$a%%/.local/bin/plaython" %U' in text
+    integration.launcher().write_text(text.replace(integration.MARK + __version__, integration.MARK + "0.1.0"))
+    assert integration.pending()  # hay una más nueva que la instalada
+
+    monkeypatch.setenv("APPIMAGE", str(integration.binary()))
+    integration.install()  # desde la propia copia instalada
+    assert integration.binary().read_text() == "nueva"
+    integration.uninstall()
+    assert not any(p.exists() for p in (integration.binary(), integration.launcher(), integration.icon()))
+    monkeypatch.setattr(updates, "channel", lambda: "apt")
+    assert not integration.available()
+
+
+@pytest.mark.parametrize("count", equalizer.BANDS)
+def test_equalizer_sounds_as_shown(count):
+    """Las bandas vecinas se suman; aun así, cada una da lo que marca su control."""
+    for gains in ([6.0] * count, [12.0 if i % 3 == 0 else -6.0 for i in range(count)], equalizer.preset("Rock", count)):
+        got = equalizer.response(equalizer.design(gains), equalizer.BANDS[count])
+        assert got == pytest.approx(gains, abs=0.3)
+    flat = equalizer.response(equalizer.design([6.0] * count), equalizer.spread(100, 8000, 200))
+    assert max(flat) - min(flat) < 0.6  # todo igual suena parejo, sin ondas
+
+
+def test_equalizer_filter_and_volume():
+    state = equalizer.default()
+    assert equalizer.eq_filter(state) == ""
+    state["gains"] = equalizer.preset("Rock", 31)
+    peak = max(equalizer.response(equalizer.design(state["gains"]), equalizer.spread(20, 20000, 300)))
+    assert equalizer.volume(state, equalizer.design(state["gains"])) == pytest.approx(-peak, abs=0.1)
+    assert equalizer.eq_filter(state).count("equalizer=") > 25
+    assert equalizer.eq_filter(state | {"on": False}) == ""
+    assert "volume=3.00dB" in equalizer.eq_filter(equalizer.default() | {"preamp": 3.0, "auto": False})
+    assert all(len(equalizer.preset(name, n)) == n for name in equalizer.PRESETS for n in equalizer.BANDS)
+
+
+def test_equalizer_settings_survive_updates_and_damage():
+    old = equalizer.read("[5, 4, 2, 0, -1, -1, 1, 3, 4, 5]")  # versiones anteriores
+    assert len(old["gains"]) == 31 and old["gains"] == equalizer.preset("Rock", 31)
+    for text in ("", "nada", "[1, 2]", "7", '{"gains": [1], "preamp": "x", "presets": {"a": 1}}'):
+        assert equalizer.read(text) == equalizer.default()
+    state = equalizer.default() | {"on": False, "preamp": -2.5, "presets": {"Coche": [1.5] * 15}}
+    assert equalizer.read(json.dumps(state)) == state

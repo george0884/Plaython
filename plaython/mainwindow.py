@@ -34,10 +34,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import __version__, covers, updates
+from . import __version__, covers, equalizer, integration, updates
 from .desktop import Desktop
-from .dialogs import AdjustDialog, EqualizerDialog, FoldersDialog, TagDialog
+from .dialogs import AdjustDialog, FoldersDialog, TagDialog
 from .engine import PASSTHROUGH, SURROUND, VISUALIZATIONS, Engine
+from .eqwindow import EqualizerDialog
 from .library import Library, fold
 from .media import (
     MEDIA_EXTS,
@@ -163,9 +164,7 @@ class MainWindow(QMainWindow):
         self._muted = False
         self._mini = False
         self._normal_geometry = None
-        self._gains = [int(g) for g in json.loads(settings.value("equalizer", "[]"))]
-        if len(self._gains) != 10:
-            self._gains = [0] * 10
+        self._eq = equalizer.read(settings.value("equalizer", ""))
 
         self.setWindowTitle("Plaython")
         self.setAcceptDrops(True)
@@ -546,6 +545,10 @@ class MainWindow(QMainWindow):
         self.addAction(leave)
 
         menu = bar.addMenu("A&yuda")
+        if integration.available():
+            self._action(menu, "Instalar como aplicación", self.install_app)
+            self._action(menu, "Quitar del sistema", self.uninstall_app)
+            menu.addSeparator()
         if updates.channel() != "apt":  # con apt avisa y actualiza el propio sistema
             self._action(menu, "Buscar actualizaciones", lambda: self.check_updates(asked=True))
             notify = self._action(menu, "Avisar de versiones nuevas", self.set_update_notices, checkable=True)
@@ -1305,15 +1308,15 @@ class MainWindow(QMainWindow):
 
     def show_equalizer(self) -> None:
         if not self._equalizer:
-            self._equalizer = EqualizerDialog(self._gains, self)
+            self._equalizer = EqualizerDialog(self._eq, self)
             self._equalizer.changed.connect(self._on_equalizer)
         self._equalizer.show()
         self._equalizer.raise_()
 
-    def _on_equalizer(self, gains: list[int]) -> None:
-        self._gains = gains
-        self.engine.set_equalizer(gains)
-        self.settings.setValue("equalizer", json.dumps(gains))
+    def _on_equalizer(self, state: dict) -> None:
+        self._eq = state
+        self.engine.set_equalizer(state)
+        self.settings.setValue("equalizer", json.dumps(state))
 
     # Vídeo
 
@@ -1426,6 +1429,57 @@ class MainWindow(QMainWindow):
             self._enter_pressed = event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
         return super().eventFilter(watched, event)
 
+    def offer_install(self) -> None:
+        """La AppImage pregunta una vez si se instala; después, solo al abrir una más nueva que la instalada."""
+        if not integration.available() or not integration.pending():
+            return
+        asked = self.settings.value("install_asked", "")
+        if asked == __version__ or (asked and not integration.installed()):
+            return
+        self.settings.setValue("install_asked", __version__)
+        old = integration.installed()
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle("Plaython")
+        box.setText(f"¿Actualizar Plaython {old} a {__version__}?" if old else "¿Instalar Plaython como aplicación?")
+        box.setInformativeText(
+            "Se cambia la copia instalada por esta."
+            if old
+            else "Aparecerá en el menú y en «Abrir con…» de tus canciones y vídeos. No pide contraseña y se quita"
+            " en el menú Ayuda."
+        )
+        yes = box.addButton("Actualizar" if old else "Instalar", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Ahora no", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(yes)
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        yes.clicked.connect(self.install_app)
+        box.open()  # sin bloquear: la canción que se abrió ya está sonando
+
+    def install_app(self) -> None:
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            integration.install()
+        except OSError as error:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "No se pudo instalar", str(error))
+            return
+        QApplication.restoreOverrideCursor()
+        self.statusBar().showMessage("Plaython está instalado: búscalo en el menú o en «Abrir con…»", 8000)
+
+    def uninstall_app(self) -> None:
+        if not integration.installed():
+            self.statusBar().showMessage("Plaython no está instalado en el sistema", 6000)
+            return
+        question = "¿Quitar Plaython del sistema? La biblioteca y los ajustes se conservan."
+        if QMessageBox.question(self, "Quitar del sistema", question) != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            integration.uninstall()
+        except OSError as error:
+            QMessageBox.warning(self, "No se pudo quitar", str(error))
+            return
+        self.statusBar().showMessage("Plaython ya no está instalado en el sistema", 6000)
+
     def set_update_notices(self, on: bool) -> None:
         self.settings.setValue("update_notices", on)
 
@@ -1479,7 +1533,7 @@ class MainWindow(QMainWindow):
             self.splitter.restoreState(sizes)
         self.volume.setValue(int(settings.value("volume", 70)))
         self._on_volume(self.volume.value())
-        self.engine.set_equalizer(self._gains)
+        self.engine.set_equalizer(self._eq)
         self.set_repeat(settings.value("repeat", REPEAT_OFF))
         self._fill_queue()
         self.show_view("songs")
