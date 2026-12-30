@@ -4,6 +4,9 @@ Las versiones de **Plaython**. Los números siguen [Versionado Semántico](https
 
 ## [0.7.0] — 2026-12-30
 
+- Ecualizador nuevo de 31 bandas (también de 15 y de 10), con la curva a la vista: se puede dibujar con el ratón. Tiene
+  preamplificador, protección contra distorsión, encendido y apagado para comparar, y ajustes propios con nombre.
+- El ecualizador compensa la influencia de cada banda en sus vecinas: lo que marca cada control es lo que suena.
 - La AppImage se instala como aplicación: al abrirla lo ofrece, y queda en el menú y en «Abrir con…». Al abrir una
   versión más nueva, ofrece actualizar la instalada. También está en el menú **Ayuda**, igual que quitarla.
 - «Abrir con…» aparece en todos los formatos que reproduce: se suman AIFF, APE, WavPack, Musepack, MIDI, AC3, DTS, M4B,

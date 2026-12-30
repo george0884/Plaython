@@ -7,11 +7,12 @@ import subprocess
 import time
 
 import pytest
-from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer
+from PySide6.QtCore import QEventLoop, QPoint, QSettings, Qt, QTimer
 from PySide6.QtGui import QKeySequence
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from plaython import equalizer
 from plaython.library import Library
 from plaython.mainwindow import MainWindow
 from tests.test_core import make_wav
@@ -161,8 +162,27 @@ def test_shortcuts_modes_and_themes(make_window, music):
 def test_equalizer_adjustments_and_stop_after_track(make_window, music):
     window = make_window()
     window.show_equalizer()
-    window._equalizer._apply_preset("Rock")
-    assert json.loads(window.settings.value("equalizer"))[0] == 5
+    dialog = window._equalizer
+    dialog._apply_preset("Rock")
+    wait_for(lambda: "equalizer=" in window.engine._equalizer)
+    assert json.loads(window.settings.value("equalizer"))["gains"][0] == 5
+    assert len(dialog.faders) == 31
+    dialog.save_preset("El mío")
+    dialog.set_count(15)
+    assert len(dialog.faders) == 15 and dialog.presets.currentText() == "Rock"
+    dialog.faders[3].setFocus()
+    QTest.keyClick(dialog.faders[3], Qt.Key.Key_Up)
+    assert dialog.presets.currentText() == "Personalizado"
+    middle = dialog.curve.rect().center()
+    QTest.mousePress(dialog.curve, Qt.MouseButton.LeftButton, pos=QPoint(middle.x(), 0))
+    assert dialog.faders[7].gain == 12  # dibujada con el ratón
+    window.open_paths([music[0]])  # a 8 kHz, por debajo de casi todas las bandas
+    wait_for(lambda: window.engine.position > 0.1)
+    assert window.engine.mpv.audio_out_params["samplerate"] == 44100
+    dialog.on.click()
+    wait_for(lambda: not window.engine._equalizer)
+    dialog.reset()
+    assert not any(dialog.state["gains"]) and "El mío" in dialog.state["presets"]
     window.show_adjust()
     for slider in window._adjust.sliders.values():
         slider.setValue(slider.maximum())
@@ -369,7 +389,7 @@ def dolby(tmp_path):
 
 def test_surround_output_and_equalizer_together(make_window, music, dolby):
     window = make_window()
-    window._on_equalizer([3] * 10)
+    window._on_equalizer(equalizer.default() | {"gains": [3.0] * 31})
     window.set_repeat("one")
 
     def output(channels):

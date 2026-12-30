@@ -83,7 +83,7 @@ busca en internet.
 **Música.** MP3, FLAC, OGG, Opus, M4A, WMA, WAV y casi cualquier otro formato, además de radios por URL. Sin pausas
 entre pistas, o con fundido de 2 a 12 segundos. La cola se ordena arrastrando.
 
-**Sonido.** Ecualizador de 10 bandas, envolvente para auriculares, 5.1 y 7.1, y Dolby y DTS decodificados o directos al
+**Sonido.** Ecualizador de 31 bandas con curva y ajustes propios, envolvente para auriculares, 5.1 y 7.1, y Dolby y DTS decodificados o directos al
 receptor. Bajo el título se ven el formato, la calidad, el bitrate y los canales de cada pista.
 
 **Vídeo.** MP4, MKV, AVI, WebM, MOV, WMV y más, con aceleración por hardware. Subtítulos, pistas de audio, capítulos,
@@ -95,6 +95,8 @@ ajustes de imagen, avance por fotogramas y capturas.
 | Tema clásico | Carátula encontrada en internet |
 | --- | --- |
 | ![Tema clásico con visualización](docs/clasico.webp) | ![Carátula encontrada en internet](docs/caratula.webp) |
+
+![Ecualizador de 31 bandas con su curva](docs/ecualizador.webp)
 
 ![Las seis vistas: barras, barras clásicas, espectro, ondas, osciloscopio y carátula](docs/visualizaciones.webp)
 
@@ -130,6 +132,9 @@ que sea siempre el que los abra, marca ahí mismo la casilla de recordar la elec
 
 Están en el menú **Sonido**. El ecualizador también se abre con el botón que hay junto al volumen.
 
+- **Ecualizador**: 31 bandas de tercio de octava, o 15 y 10 si prefieres algo más simple. Mueve los controles o arrastra
+  sobre la curva para dibujarla; con doble clic, una banda vuelve a cero. **Guardar…** conserva tu curva con un nombre y
+  **Evitar distorsión** baja el volumen justo lo que la curva sube.
 - **Sonido envolvente → Auriculares** coloca altavoces virtuales alrededor. **Altavoces 5.1** y **7.1** reparten el
   estéreo entre todos los altavoces; lo que ya viene en varios canales suena tal cual.
 - **Dolby y DTS → Decodificar en Plaython** vale para cualquier equipo. De Dolby Atmos suenan sus canales normales,

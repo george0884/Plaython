@@ -34,10 +34,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import __version__, covers, integration, updates
+from . import __version__, covers, equalizer, integration, updates
 from .desktop import Desktop
-from .dialogs import AdjustDialog, EqualizerDialog, FoldersDialog, TagDialog
+from .dialogs import AdjustDialog, FoldersDialog, TagDialog
 from .engine import PASSTHROUGH, SURROUND, VISUALIZATIONS, Engine
+from .eqwindow import EqualizerDialog
 from .library import Library, fold
 from .media import (
     MEDIA_EXTS,
@@ -163,9 +164,7 @@ class MainWindow(QMainWindow):
         self._muted = False
         self._mini = False
         self._normal_geometry = None
-        self._gains = [int(g) for g in json.loads(settings.value("equalizer", "[]"))]
-        if len(self._gains) != 10:
-            self._gains = [0] * 10
+        self._eq = equalizer.read(settings.value("equalizer", ""))
 
         self.setWindowTitle("Plaython")
         self.setAcceptDrops(True)
@@ -1309,15 +1308,15 @@ class MainWindow(QMainWindow):
 
     def show_equalizer(self) -> None:
         if not self._equalizer:
-            self._equalizer = EqualizerDialog(self._gains, self)
+            self._equalizer = EqualizerDialog(self._eq, self)
             self._equalizer.changed.connect(self._on_equalizer)
         self._equalizer.show()
         self._equalizer.raise_()
 
-    def _on_equalizer(self, gains: list[int]) -> None:
-        self._gains = gains
-        self.engine.set_equalizer(gains)
-        self.settings.setValue("equalizer", json.dumps(gains))
+    def _on_equalizer(self, state: dict) -> None:
+        self._eq = state
+        self.engine.set_equalizer(state)
+        self.settings.setValue("equalizer", json.dumps(state))
 
     # Vídeo
 
@@ -1534,7 +1533,7 @@ class MainWindow(QMainWindow):
             self.splitter.restoreState(sizes)
         self.volume.setValue(int(settings.value("volume", 70)))
         self._on_volume(self.volume.value())
-        self.engine.set_equalizer(self._gains)
+        self.engine.set_equalizer(self._eq)
         self.set_repeat(settings.value("repeat", REPEAT_OFF))
         self._fill_queue()
         self.show_view("songs")

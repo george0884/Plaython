@@ -25,12 +25,19 @@ QTreeWidget::item { padding: 5px 2px; }
 QLabel#version { background: @panel; color: @muted; font-size: 8pt; padding: 4px 10px 6px; }
 QLabel#sound { color: @accent; border: 1px solid @accent; border-radius: 4px; font-size: 7pt; padding: 0 4px; }
 QLabel#quality { color: @muted; font-size: 7pt; }
+QLabel#eqvalue { font-size: 7.5pt; }
+QLabel#eqname { color: @muted; font-size: 7.5pt; }
 QTreeWidget::item:selected, QListWidget::item:selected { background: @select; color: @seltext; }
 QHeaderView::section { background: @raised; color: @muted; border: none; padding: 6px; }
 QLineEdit, QComboBox { background: @raised; border: 1px solid @line; border-radius: 5px; padding: 5px 8px; }
 QLineEdit:focus { border-color: @accent; }
 QPushButton { background: @raised; border: 1px solid @line; border-radius: 5px; padding: 6px 12px; }
 QPushButton:hover { background: @hover; }
+QPushButton:disabled { color: @handle; }
+QCheckBox { spacing: 7px; }
+QCheckBox::indicator { width: 13px; height: 13px; border: 1px solid @muted; border-radius: 4px; background: @raised; }
+QCheckBox::indicator:hover { border-color: @accent; }
+QCheckBox::indicator:checked { background: @accent; border-color: @accent; }
 QToolButton { border: none; border-radius: 5px; padding: 5px; background: transparent; }
 QToolButton:hover { background: @hover; }
 QSplitter::handle { background: @frame; }
