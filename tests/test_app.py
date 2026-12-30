@@ -2,6 +2,8 @@
 
 import json
 import locale
+import shutil
+import subprocess
 import time
 
 import pytest
@@ -333,3 +335,122 @@ def test_version_is_shown(make_window):
     window = make_window()
     assert window.version_label.text() == f"Plaython {__version__}"
     assert window.version_label.isVisible()
+
+
+@pytest.fixture
+def dolby(tmp_path):
+    if not shutil.which("ffmpeg"):
+        pytest.skip("hace falta ffmpeg para crear archivos Dolby")
+    paths = []
+    for codec in ("ac3", "eac3"):
+        paths.append(str(tmp_path / f"dolby.{codec}"))
+        source = "aevalsrc=0|0|0|0|0.3*sin(3000*t)|0:c=5.1:d=8:s=48000"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, "-c:a", codec, paths[-1]], check=True)
+    return paths
+
+
+def test_surround_output_and_equalizer_together(make_window, music, dolby):
+    window = make_window()
+    window._on_equalizer([3] * 10)
+    window.set_repeat("one")
+
+    def output(channels):
+        wait_for(lambda: (window.engine.mpv.audio_out_params or {}).get("channel-count") == channels)
+        # Los filtros se ajustan un instante después de abrir la pista, al conocer sus canales.
+        wait_for(lambda: len(window.engine.mpv["af"]) == filters)
+
+    for path, upmix in ((music[0], 1), (dolby[0], 0)):
+        window.open_paths([path])
+        for mode, channels, surround in (("5.1", 6, upmix), ("7.1", 8, upmix), ("headphones", 2, 1)):
+            window.set_surround(mode)
+            filters = 1 + surround
+            output(channels)
+    window.close()
+    assert make_window().engine._surround == "headphones"
+
+
+def test_dolby_is_decoded_or_sent_to_the_receiver(make_window, music, dolby):
+    window = make_window()
+    window.set_surround("headphones")
+    window.open_paths([dolby[1], music[0]])
+    wait_for(lambda: window.engine.decks[0].channels == 6)
+    assert window.engine.details()["Audio"] == "Dolby Digital Plus"
+    assert not window.engine.passthrough and window.engine.mpv["af"]
+    window.set_passthrough("hdmi")  # a mitad de la pista
+    wait_for(lambda: window.engine.passthrough)
+    assert window.engine.mpv.audio_out_params["format"] == "spdif-eac3"
+    assert window.sound_label.text() == "Dolby Digital Plus 5.1"
+    assert not window.engine.mpv["af"]
+    assert window.engine.details()["Canales"].startswith("5.1")
+    window.set_passthrough("optical")  # el cable óptico no admite Dolby Digital Plus
+    wait_for(lambda: not window.engine.passthrough)
+    window.set_passthrough("hdmi")
+    wait_for(lambda: window.engine.passthrough)
+    window.player.next()
+    wait_for(lambda: not window.engine.passthrough and window.engine.position > 0)
+    assert window.engine.mpv["af"]  # los filtros vuelven con la música normal
+
+
+def test_channels_of_each_track_are_detected(make_window, tmp_path, dolby):
+    window = make_window()
+    window.player.toggle()
+    assert window.sound_label.isHidden()
+    expected = {"mono": "Mono", "stereo": "Estéreo", "2.1": "2.1", "5.1": "5.1", "7.1": "7.1"}
+    paths = []
+    for layout in expected:
+        paths.append(str(tmp_path / f"{layout}.flac"))
+        source = f"anullsrc=cl={layout}:r=48000"
+        command = ["ffmpeg", "-v", "error", "-f", "lavfi", "-t", "1", "-i", source, paths[-1]]
+        subprocess.run(command, check=True)
+    seen = []
+
+    def note():
+        text = window.sound_label.text()
+        if text and text not in seen[-1:]:
+            seen.append(text)
+
+    window.engine.position_changed.connect(note)
+    window.open_paths([*paths, dolby[0]])  # enlazadas sin pausas: la etiqueta cambia con cada una
+    wait_for(lambda: "Dolby Digital 5.1" in seen, 12)
+    assert seen == [*expected.values(), "Dolby Digital 5.1"]
+    window.player.stop()
+    assert window.sound_label.isHidden()
+
+
+def test_changing_surround_near_the_end_does_not_hang(make_window, music):
+    window = make_window()
+    window.set_repeat("one")
+    window.open_paths(music[:1])  # dura un segundo: siempre está ya decodificada hasta el final
+    wait_for(lambda: window.engine.position > 0.3)
+    for mode in ("5.1", "7.1", "headphones", "") * 4:
+        window.set_surround(mode)
+        pause(80)
+    before = window.engine.position
+    wait_for(lambda: window.engine.position not in (0, before))
+
+
+def test_format_and_bitrate_are_shown(make_window, music):
+    window = make_window()
+    window.open_paths(music)
+    wait_for(lambda: window.quality_label.text() == "PCM · Sin pérdida · 16 bits · 8 kHz · 128 kb/s")
+    window.player.stop()
+    assert window.quality_label.isHidden()
+
+
+def test_a_track_that_ends_before_queueing_the_next_does_not_stall(make_window, music, monkeypatch):
+    window = make_window()
+    original = window.engine.set_next
+
+    def late(path):
+        # Como si el programa estuviera ocupado: sin atender avisos hasta que mpv acaba.
+        limit = time.monotonic() + 5
+        while not window.engine.mpv.idle_active and time.monotonic() < limit:
+            time.sleep(0.02)
+        original(path)
+
+    heard = []
+    window.player.track_changed.connect(lambda t: heard.append(t["title"]))
+    monkeypatch.setattr(window.engine, "set_next", late)
+    window.open_paths(music)
+    wait_for(lambda: not window.player.active)
+    assert heard == ["a", "b", "c"]

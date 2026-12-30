@@ -1,5 +1,6 @@
 """Motor de reproducción: envuelve libmpv y avisa con señales de Qt."""
 
+import contextlib
 import math
 
 import mpv
@@ -38,6 +39,22 @@ VISUALIZATIONS = {
     "Ondas": "[aid1]showwaves=s=1280x720:mode=cline:r=30:colors=0x3aa0ff|0x7ee0ff,format=yuv420p[vo]",
     "Osciloscopio": "[aid1]avectorscope=s=720x720:r=30:zoom=2:rc=40:gc=160:bc=255,format=yuv420p[vo]",
 }
+# Modo de sonido envolvente -> canales que se piden a la salida de audio
+SURROUND = {"": "auto-safe", "headphones": "stereo", "5.1": "5.1", "7.1": "7.1"}
+# Altavoces virtuales: cada oído oye también los del otro lado, un poco más tarde y más apagados, como en una sala.
+# Los traseros llegan con más retraso y menos agudos, que es lo que hace que parezcan estar detrás.
+HEADPHONES = (
+    "aformat=channel_layouts=5.1,asplit=3[a][b][c];"
+    "[a]pan=stereo|c0=FL+0.6*FC+0.4*LFE+0.8*BL|c1=FR+0.6*FC+0.4*LFE+0.8*BR[near];"
+    "[b]pan=stereo|c0=FR|c1=FL,adelay=0.27|0.27,lowpass=f=1500,volume=0.4[front];"
+    "[c]pan=stereo|c0=BR|c1=BL,adelay=0.62|0.62,lowpass=f=900,volume=0.45[back];"
+    "[near][front][back]amix=inputs=3:normalize=0,volume=-3dB,alimiter=limit=0.95:level=0"
+)
+# Formatos que se mandan sin decodificar. El cable óptico no tiene ancho de banda para los demás.
+PASSTHROUGH = {"": "", "hdmi": "ac3,eac3,truehd,dts,dts-hd", "optical": "ac3,dts"}
+CODEC_NAMES = {"ac3": "Dolby Digital", "eac3": "Dolby Digital Plus", "truehd": "Dolby TrueHD", "dts": "DTS"}
+FORMAT_NAMES = {"vorbis": "Vorbis", "opus": "Opus", "wavpack": "WavPack", "wmav2": "WMA", "wmapro": "WMA Pro"}
+LOSSLESS = frozenset(("flac", "alac", "wavpack", "ape", "tta", "truehd", "mlp", "wmalossless"))
 END_EOF, END_ERROR = 0, 4
 
 
@@ -51,6 +68,50 @@ def eq_filter(gains) -> str:
     # Baja el volumen lo mismo que sube la banda más alta, para no distorsionar.
     headroom = max(0, *gains)
     return f"lavfi=[volume=-{headroom}dB,{','.join(bands)}]"
+
+
+def layout_name(layout: str, channels: int) -> str:
+    """Nombre corriente de una disposición de canales de mpv: '5.1(side)' -> '5.1'."""
+    name = layout.split("(")[0]
+    if name in ("mono", "stereo"):
+        return {"mono": "Mono", "stereo": "Estéreo"}[name]
+    return name if name.replace(".", "").isdigit() else f"{channels} canales"
+
+
+def quality_text(codec: str, rate: int, bitrate: float, bits: int) -> str:
+    """Resumen corto, como 'FLAC · Hi-Res · 24 bits · 96 kHz · 2300 kb/s'. Omite lo que no se sabe (0)."""
+    pcm = codec.startswith("pcm_")
+    parts = []
+    if codec and codec not in CODEC_NAMES:  # Dolby y DTS ya salen junto a los canales
+        parts.append("PCM" if pcm else FORMAT_NAMES.get(codec, codec.upper()))
+    if pcm or codec in LOSSLESS:
+        parts.append("Hi-Res" if bits >= 24 or rate > 48000 else "Sin pérdida")
+        if bits:
+            parts.append(f"{bits} bits")
+    if rate:
+        parts.append(f"{rate / 1000:g} kHz".replace(".", ","))
+    if bitrate >= 1000:
+        parts.append(f"{bitrate / 1000:.0f} kb/s")
+    return " · ".join(parts)
+
+
+def surround_filter(mode: str, channels: int) -> str:
+    """Filtro de mpv para el sonido envolvente, según los canales que trae la pista.
+
+    El estéreo se reparte entre todos los altavoces; lo que ya viene en varios canales se respeta.
+    """
+    if not mode:
+        return ""
+    graph = []
+    if channels <= 2:
+        layout = "5.1" if mode == "headphones" else mode
+        graph.append(f"aformat=channel_layouts=stereo,surround=chl_out={layout}")
+    if mode == "headphones":
+        graph.append(HEADPHONES)
+    if not graph:
+        return ""
+    text = ",".join(graph)
+    return f"lavfi=graph=%{len(text)}%{text}"  # con la longitud delante, mpv no interpreta los corchetes
 
 
 def fade_volumes(volume: float, progress: float) -> tuple[float, float]:
@@ -72,6 +133,9 @@ class Deck(QObject):
         super().__init__(parent)
         self.number = number
         self.closed = False
+        self.channels = 2  # de la pista que suena; estéreo mientras no se sepa
+        self.passthrough = False
+        self.filters = ""
         self.mpv = mpv.MPV(
             vo="libmpv",
             hwdec="auto-safe",
@@ -86,7 +150,7 @@ class Deck(QObject):
             osc=False,
             **options,
         )
-        for name in ("time-pos", "duration", "pause", "track-list"):
+        for name in ("time-pos", "duration", "pause", "track-list", "audio-params"):
             self.mpv.observe_property(name, self._emit)
         self.mpv.event_callback("file-loaded")(lambda _: self._emit("loaded", True))
         self.mpv.event_callback("end-file")(self._on_end)
@@ -158,6 +222,9 @@ class Engine(QObject):
         self.active = 0
         self.closed = False
         self._volume = 100
+        self._equalizer = ""
+        self._surround = ""
+        self._passthrough = ""
         self._queued: str | None = None  # siguiente pista, ya precargada en el plato activo
         self._fade_seconds = 0.0
         self._fade_done = 0.0
@@ -183,7 +250,14 @@ class Engine(QObject):
         return self.decks[self.active].mpv
 
     def _on_event(self, number: int, name: str, value) -> None:
-        if self.closed or number != self.active:
+        if self.closed:
+            return
+        if name == "audio-params":  # de cualquiera de los dos: el que se apaga en un fundido también suena
+            self._on_audio_format(self.decks[number], value)
+            if number == self.active:
+                self.tracks_changed.emit()
+            return
+        if number != self.active:
             return
         if name == "time-pos":
             self.visualizer.follow(value)
@@ -216,7 +290,8 @@ class Engine(QObject):
 
     def adopt_next(self, path: str) -> bool:
         """Al acabar una pista, dice si mpv ya ha pasado por su cuenta a la indicada."""
-        adopted = path == self._queued
+        # Si la pista acabó antes de poner la siguiente en cola, mpv está parado aunque la tenga anotada.
+        adopted = path == self._queued and not self.mpv.idle_active
         self._queued = None
         if adopted:
             self.clear_ab_loop()
@@ -304,7 +379,60 @@ class Engine(QObject):
         self.visualizer.mpv.speed = speed
 
     def set_equalizer(self, gains) -> None:
-        self.set_option("af", eq_filter(gains))
+        self._equalizer = eq_filter(gains)
+        self._apply_filters(*self.decks)
+
+    def set_surround(self, mode: str) -> None:
+        """Una clave de SURROUND; vacío para dejar el sonido como viene."""
+        if mode == self._surround:
+            return
+        self._surround = mode
+        self._apply_filters(*self.decks)
+        self.set_option("audio-channels", SURROUND[mode])
+        for deck in self.decks:
+            # Cerca del final mpv ya no tiene nada que decodificar y, al reabrir la salida, se queda parado.
+            # Saltar cero segundos le hace leer otra vez lo que falta; en una radio en directo no hace falta.
+            if deck.mpv.seekable is not False:
+                with contextlib.suppress(SystemError):  # no hay nada abierto
+                    deck.mpv.command("seek", 0, "relative", "exact")
+
+    def set_passthrough(self, mode: str) -> None:
+        """Una clave de PASSTHROUGH: manda Dolby y DTS sin decodificar para que lo haga el receptor."""
+        if mode == self._passthrough:
+            return
+        self._passthrough = mode
+        self.set_option("audio-spdif", PASSTHROUGH[mode])
+        for deck in self.decks:
+            stream = self._audio_stream(deck)
+            if stream.get("codec") in CODEC_NAMES:
+                # mpv solo mira la opción al abrir la pista de audio.
+                deck.mpv["aid"] = "no"
+                deck.mpv["aid"] = stream["id"]
+
+    @property
+    def passthrough(self) -> bool:
+        """Si lo que suena va sin decodificar: no le afectan ni el volumen ni los filtros."""
+        return self.decks[self.active].passthrough
+
+    def _on_audio_format(self, deck: Deck, params: dict) -> None:
+        passthrough = str(params.get("format", "")).startswith("spdif")
+        channels = params.get("channel-count", 2)
+        if (channels, passthrough) != (deck.channels, deck.passthrough):
+            deck.channels, deck.passthrough = channels, passthrough
+            self._apply_filters(deck)
+
+    def _apply_filters(self, *decks: Deck) -> None:
+        for deck in decks:
+            filters = (self._equalizer, surround_filter(self._surround, deck.channels))
+            text = "" if deck.passthrough else ",".join(f for f in filters if f)
+            if text != deck.filters:
+                deck.filters = text
+                deck.mpv["af"] = text
+
+    @staticmethod
+    def _audio_stream(deck: Deck) -> dict:
+        """La pista de audio elegida, o vacío si no hay."""
+        return next((t for t in deck.mpv.track_list or [] if t["type"] == "audio" and t.get("selected")), {})
 
     def set_aspect(self, aspect: str) -> None:
         self.set_option("video-aspect-override", aspect)
@@ -349,6 +477,38 @@ class Engine(QObject):
     def set_chapter(self, index: int) -> None:
         self.mpv.chapter = index
 
+    @staticmethod
+    def _codec_name(stream: dict) -> str:
+        """Dolby o DTS, con su nombre comercial; vacío para los demás formatos."""
+        name = CODEC_NAMES.get(stream.get("codec"), "")
+        atmos = "atmos" in (stream.get("codec-profile") or "").lower()  # mpv antiguos no dan el perfil
+        return f"{name} con Atmos" if name and atmos else name
+
+    def sound_format(self) -> str:
+        """Lo que trae la pista que suena: 'Estéreo', '2.1', 'Dolby Digital 5.1'... Vacío si no hay sonido."""
+        deck = self.decks[self.active]
+        stream = self._audio_stream(deck)
+        if not stream:
+            return ""
+        # Lo decodificado manda sobre lo que anuncia el archivo, salvo si va directo al receptor.
+        params = {} if deck.passthrough else deck.mpv.audio_params or {}
+        layout = params.get("hr-channels") or stream.get("demux-channels") or ""
+        channels = params.get("channel-count") or stream.get("demux-channel-count") or 0
+        if not channels:
+            return self._codec_name(stream)
+        return f"{self._codec_name(stream)} {layout_name(layout, channels)}".strip()
+
+    def quality(self, bitrate: float = 0, bits: int = 0) -> str:
+        """Formato y calidad de lo que suena. Los datos que ya se sepan del archivo mandan sobre los de mpv."""
+        deck = self.decks[self.active]
+        stream = self._audio_stream(deck)
+        if not stream:
+            return ""
+        params = {} if deck.passthrough else deck.mpv.audio_params or {}
+        rate = params.get("samplerate") or stream.get("demux-samplerate") or 0
+        bitrate = bitrate or stream.get("demux-bitrate") or deck.mpv.audio_bitrate or 0
+        return quality_text(stream.get("codec") or "", rate, bitrate, bits)
+
     def details(self) -> dict[str, str]:
         """Datos técnicos del archivo en reproducción."""
         get = self.mpv._get_property
@@ -362,7 +522,8 @@ class Engine(QObject):
             ("Aceleración", "hwdec-current", str),
             ("Audio", "audio-codec", str),
             ("Muestreo", "audio-params/samplerate", lambda v: f"{v} Hz"),
-            ("Canales", "audio-params/channel-count", str),
+            ("Canales", "audio-params/hr-channels", str),
+            ("Salida", "audio-out-params/hr-channels", str),
             ("Tasa de audio", "audio-bitrate", lambda v: f"{v / 1000:.0f} kb/s"),
         ):
             try:
@@ -371,6 +532,12 @@ class Engine(QObject):
                 continue
             if value not in (None, ""):
                 result[label] = form(value)
+        stream = self._audio_stream(self.decks[self.active])
+        if stream.get("codec") in CODEC_NAMES:
+            result["Audio"] = self._codec_name(stream)
+        if self.passthrough:
+            result["Canales"] = stream.get("demux-channels", result.get("Canales", ""))
+            result["Salida"] = "Directa al receptor, sin decodificar"
         return result
 
     def screenshot(self, path: str) -> None:

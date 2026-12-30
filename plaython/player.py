@@ -160,7 +160,7 @@ class Player(QObject):
 
     def _maybe_crossfade(self, position: float) -> None:
         duration = self.engine.duration
-        if not self.crossfade or not self._ready or not duration or self.engine.looping:
+        if not self.crossfade or self.engine.passthrough or not self._ready or not duration or self.engine.looping:
             return
         # En pistas muy cortas el fundido ocupa como mucho un tercio.
         fade = min(self.crossfade, duration / 3)

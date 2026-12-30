@@ -5,9 +5,9 @@ import wave
 
 import pytest
 
-from plaython.engine import EQ_PRESETS, eq_filter, fade_volumes
+from plaython.engine import EQ_PRESETS, eq_filter, fade_volumes, layout_name, quality_text, surround_filter
 from plaython.library import Library, matches
-from plaython.media import format_time, read_tags, read_track, to_path, write_tags
+from plaython.media import format_time, read_quality, read_tags, read_track, to_path, write_tags
 from plaython.playlists import read_m3u, write_m3u
 from plaython.playqueue import REPEAT_ALL, REPEAT_ONE, PlayQueue
 
@@ -183,6 +183,27 @@ def test_helpers():
     assert eq_filter(EQ_PRESETS["Plano"]) == ""
     assert "volume=-5dB" in eq_filter(EQ_PRESETS["Rock"])
     assert all(len(gains) == 10 for gains in EQ_PRESETS.values())
+
+
+def test_channel_layout_names():
+    layouts = (("mono", 1), ("stereo", 2), ("2.1", 3), ("5.1(side)", 6), ("7.1", 8), ("unknown9", 9))
+    assert [layout_name(*layout) for layout in layouts] == ["Mono", "Estéreo", "2.1", "5.1", "7.1", "9 canales"]
+
+
+def test_quality_summary(tmp_path):
+    assert quality_text("flac", 96000, 2300400, 24) == "FLAC · Hi-Res · 24 bits · 96 kHz · 2300 kb/s"
+    assert quality_text("pcm_s16le", 44100, 1411200, 16) == "PCM · Sin pérdida · 16 bits · 44,1 kHz · 1411 kb/s"
+    assert quality_text("mp3", 44100, 320000, 0) == "MP3 · 44,1 kHz · 320 kb/s"
+    assert quality_text("eac3", 48000, 0, 0) == "48 kHz"
+    assert read_quality(make_wav(tmp_path / "a.wav")) == (128000, 16)
+    assert read_quality("http://radio") == read_quality(str(tmp_path / "no.mp3")) == (0, 0)
+
+
+def test_surround_only_upmixes_stereo():
+    assert surround_filter("", 2) == surround_filter("5.1", 6) == surround_filter("7.1", 8) == ""
+    assert "chl_out=7.1" in surround_filter("7.1", 1)
+    assert "surround=" in surround_filter("headphones", 2)
+    assert "surround=" not in surround_filter("headphones", 6) != ""
 
 
 def make_flac(path):
