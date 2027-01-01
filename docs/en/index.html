@@ -20,7 +20,10 @@
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="preload" href="../fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../demo.css">
 <script src="../app.js" defer></script>
+<script src="../demo-datos.js" defer></script>
+<script src="../demo.js" defer></script>
 </head>
 <body>
 <svg class="symbols" aria-hidden="true">
@@ -36,6 +39,7 @@
 <header class="top">
   <a class="brand" href="#inicio"><img src="../icon.svg" alt="" width="32" height="32">Plaython</a>
   <nav aria-label="Sections">
+    <a href="#demo">Try it</a>
     <a href="#sonido">Sound</a>
     <a href="#temas">Themes</a>
     <a href="#visualizaciones">Visualizations</a>
@@ -54,6 +58,7 @@
       <p class="lead">A free player for Linux with the library of Windows Media, the character of Winamp and the stamina of VLC.</p>
       <div class="actions">
         <button class="button primary" type="button" data-do="toggle"><svg aria-hidden="true"><use href="#i-play"/></svg><span data-label>Hit play</span></button>
+        <a class="button" href="#demo">Try it here</a>
         <a class="button" href="#instalar">Install</a>
         <a class="button" href="https://github.com/george0884/Plaython">View code</a>
       </div>
@@ -64,6 +69,19 @@
   <figure class="shot">
     <img id="shot" src="noche.webp" width="2360" height="1400" alt="Plaython window: album library on the left, play queue on the right and controls at the bottom">
   </figure>
+
+  <section id="demo" aria-labelledby="demo-title">
+    <h2 id="demo-title">Try it without installing</h2>
+    <p>The program's window, right here: menus, buttons, themes and shortcuts all work. Double-click a song to hear it, or right-click for more options. The library and the videos are samples, and nothing on your computer is touched.</p>
+    <div class="demo" id="demo-app"><noscript>The simulation needs JavaScript. Meanwhile, have a look at the screenshots on this page.</noscript></div>
+    <div class="try" role="group" aria-label="Try this">
+      <button type="button" data-try="video">Watch a video</button>
+      <button type="button" data-try="floating">Floating window</button>
+      <button type="button" data-try="equalizer">Equalizer</button>
+      <button type="button" data-try="visual">Visualizations</button>
+      <button type="button" data-try="theme">Change the theme</button>
+    </div>
+  </section>
 
   <section class="roots" aria-labelledby="roots-title">
     <h2 id="roots-title">The best of three classics</h2>
@@ -243,8 +261,8 @@ sudo apt install plaython</code></pre>
   <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
   <div class="player-row">
     <div class="now">
-      <span class="cover" id="cover" aria-hidden="true">S</span>
-      <span><b id="title">Sunrise</b><small id="artist">Demo made in your browser</small></span>
+      <span class="cover" id="cover" aria-hidden="true">L</span>
+      <span><b id="title">Legend</b><small id="artist">Oldtheone</small></span>
     </div>
     <div class="buttons">
       <button type="button" data-do="previous" aria-label="Previous (Z)"><svg aria-hidden="true"><use href="#i-previous"/></svg></button>
@@ -253,7 +271,7 @@ sudo apt install plaython</code></pre>
       <button type="button" data-do="stop" aria-label="Stop (V)"><svg aria-hidden="true"><use href="#i-stop"/></svg></button>
     </div>
     <div class="right">
-      <span class="time" id="time">0:00 / 0:32</span>
+      <span class="time" id="time">0:00 / 1:55</span>
       <input id="volume" type="range" min="0" max="100" value="60" aria-label="Volume">
     </div>
   </div>
