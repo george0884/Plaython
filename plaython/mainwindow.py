@@ -1690,7 +1690,7 @@ class MainWindow(QMainWindow):
             f"<br><br>Hecho por <b>Oldtheone</b> · {link(AUTHOR, 'sus otros programas')}"
             f"<br>Web: {link(WEB, 'george0884.github.io/Plaython')}"
             f"<br>Código: {link(CODE, 'github.com/george0884/Plaython')}"
-            "<br><br>© 2026 Oldtheone (george0884)"
+            "<br><br>© 2026 Oldtheone"
             "<br>Software libre con licencia GPL-3.0, sin ninguna garantía."
             "<br><br>Funciona gracias a mpv, FFmpeg, Qt, PySide6, python-mpv y mutagen."
             "<br>Carátulas de internet: MusicBrainz y Cover Art Archive."

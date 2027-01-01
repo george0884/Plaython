@@ -198,7 +198,7 @@ def test_about_shows_the_author_and_the_web(make_window, monkeypatch):
     shown = []
     monkeypatch.setattr(QMessageBox, "about", lambda parent, title, text: shown.append(text))
     make_window().about()
-    assert "Oldtheone" in shown[0] and 'href="https://george0884.github.io/Plaython/"' in shown[0]
+    assert "© 2026 Oldtheone<br>" in shown[0] and 'href="https://george0884.github.io/Plaython/"' in shown[0]
 
 
 def test_equalizer_adjustments_and_stop_after_track(make_window, music):

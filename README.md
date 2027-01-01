@@ -213,7 +213,7 @@ Abre un [aviso en GitHub](https://github.com/george0884/Plaython/issues) o escri
 
 ## Licencia
 
-[GPL-3.0](LICENSE) © george0884
+[GPL-3.0](LICENSE) © 2026 Oldtheone
 
 Puedes usarlo, estudiarlo, cambiarlo y compartirlo. Si compartes una versión modificada, la licencia te pide conservar
 el aviso de autoría, decir que la cambiaste y cuándo, y publicar su código con la misma licencia.
