@@ -305,7 +305,7 @@ footer p { margin: 4px auto; max-width: 1240px; }
 @media (max-width: 860px) {
   .columns, .split, .eq-head, .themes, .specs { grid-template-columns: 1fr; }
   .presets { justify-content: flex-start; }
-  .top nav a:not(.pill) { display: none; }
+  .top nav a:not(.pill, .lang) { display: none; }
   .shot { margin-top: -130px; }
   .hero { min-height: 0; padding-bottom: 330px; }
   #spectrum { bottom: 130px; height: 210px; mask-image: none; }

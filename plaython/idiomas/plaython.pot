@@ -1,0 +1,1365 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR Oldtheone
+# This file is distributed under the same license as the Plaython package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Plaython\n"
+"Report-Msgid-Bugs-To: https://github.com/george0884/Plaython/issues\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: plaython/__main__.py
+msgid "Reproductor de música y vídeo"
+msgstr ""
+
+#: plaython/__main__.py
+msgid "ARCHIVO"
+msgstr ""
+
+#: plaython/__main__.py
+msgid "archivos, carpetas, listas M3U o URL"
+msgstr ""
+
+#: plaython/__main__.py
+msgid "Falta libmpv"
+msgstr ""
+
+#: plaython/__main__.py
+msgid "Instala libmpv con el gestor de paquetes de tu sistema."
+msgstr ""
+
+#: plaython/desktop.py
+msgid "Reproduciendo vídeo"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Te damos la bienvenida a Plaython"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Te damos la bienvenida"
+msgstr ""
+
+#: plaython/dialogs.py
+#, python-brace-format
+msgid "<b>Uso</b><br>Plaython es software libre, con licencia {link}. Puedes usarlo para lo que quieras, estudiarlo, cambiarlo y compartirlo. Se ofrece sin ninguna garantía."
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "<b>Privacidad</b><br>No recoge datos: no tiene métricas, publicidad, cuentas ni rastreadores. Tu biblioteca, tus listas y tus ajustes se quedan en tu equipo."
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "<b>Conexión a internet</b><br>Tú decides. Se puede cambiar después en el menú."
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Buscar las carátulas que faltan"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Envía el artista y el álbum (o el título) a MusicBrainz, y baja la imagen de Cover Art Archive."
+msgstr ""
+
+#: plaython/dialogs.py plaython/mainwindow.py
+msgid "Avisar de versiones nuevas"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Pregunta a GitHub, una vez al día, cuál es la última."
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Empezar"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Brillo"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Contraste"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Saturación"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Tono"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Zoom"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Tamaño de subtítulos"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Posición de subtítulos"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Retraso de subtítulos (s)"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Retraso de audio (s)"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Imagen, subtítulos y sincronía"
+msgstr ""
+
+#: plaython/dialogs.py plaython/eqwindow.py
+msgid "Restablecer"
+msgstr ""
+
+#: plaython/dialogs.py plaython/widgets.py
+msgid "Título"
+msgstr ""
+
+#: plaython/dialogs.py plaython/widgets.py
+msgid "Artista"
+msgstr ""
+
+#: plaython/dialogs.py plaython/widgets.py
+msgid "Álbum"
+msgstr ""
+
+#: plaython/dialogs.py plaython/widgets.py
+msgid "Género"
+msgstr ""
+
+#: plaython/dialogs.py plaython/widgets.py
+msgid "Año"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Pista"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Editar información"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Sin cambios"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Guardar"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Cancelar"
+msgstr ""
+
+#: plaython/dialogs.py
+#, python-brace-format
+msgid "Se cambiarán {count} archivos."
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "No se pudo guardar"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Carpetas de la biblioteca"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Añadir…"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Cerrar"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Quitar"
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Quitar una carpeta no borra sus archivos."
+msgstr ""
+
+#: plaython/dialogs.py
+msgid "Añadir carpeta"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Barras"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Barras clásicas"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Espectro"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Ondas"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Osciloscopio"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Estéreo"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Mono"
+msgstr ""
+
+#: plaython/engine.py
+#, python-brace-format
+msgid "{channels} canales"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Sin pérdida"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Tramo A-B desactivado"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Inicio del tramo marcado (A)"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Repitiendo el tramo A-B"
+msgstr ""
+
+#: plaython/engine.py
+#, python-brace-format
+msgid "{name} con Atmos"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Formato"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Tamaño"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Vídeo"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Resolución"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Fotogramas"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Aceleración"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Audio"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Muestreo"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Canales"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Salida"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Tasa de audio"
+msgstr ""
+
+#: plaython/engine.py
+msgid "Directa al receptor, sin decodificar"
+msgstr ""
+
+#: plaython/equalizer.py
+msgid "Plano"
+msgstr ""
+
+#: plaython/equalizer.py
+msgid "Rock"
+msgstr ""
+
+#: plaython/equalizer.py
+msgid "Pop"
+msgstr ""
+
+#: plaython/equalizer.py
+msgid "Jazz"
+msgstr ""
+
+#: plaython/equalizer.py
+msgid "Clásica"
+msgstr ""
+
+#: plaython/equalizer.py
+msgid "Electrónica"
+msgstr ""
+
+#: plaython/equalizer.py
+msgid "Hip-hop"
+msgstr ""
+
+#: plaython/equalizer.py
+msgid "Acústica"
+msgstr ""
+
+#: plaython/equalizer.py
+msgid "Graves"
+msgstr ""
+
+#: plaython/equalizer.py
+msgid "Agudos"
+msgstr ""
+
+#: plaython/equalizer.py
+msgid "Voz"
+msgstr ""
+
+#: plaython/equalizer.py
+msgid "Volumen bajo"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Personalizado"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Arrastra para dibujar la curva"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Ecualizador"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Activado"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Apágalo y enciéndelo para comparar con el sonido original"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Ajuste"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Guardar…"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Guarda esta curva con un nombre"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Eliminar"
+msgstr ""
+
+#: plaython/eqwindow.py
+#, python-brace-format
+msgid "{count} bandas"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Cantidad de bandas"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Todas las bandas y el preamplificador a cero"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Preamplificador"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Preamp"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Evitar distorsión"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Baja el volumen justo lo que sube la curva"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Doble clic en un control: a cero"
+msgstr ""
+
+#: plaython/eqwindow.py
+#, python-brace-format
+msgid "Volumen previo: {gain} dB"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Guardar ajuste"
+msgstr ""
+
+#: plaython/eqwindow.py plaython/mainwindow.py
+#: plaython/mainwindow.py
+msgid "Nombre:"
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Ese nombre es de un ajuste incluido. Elige otro."
+msgstr ""
+
+#: plaython/eqwindow.py
+msgid "Nombre ocupado"
+msgstr ""
+
+#: plaython/library.py
+msgid "Varios artistas"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Automática"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Canciones"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Artistas"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Álbumes"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Géneros"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Vídeos"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Favoritos"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Más reproducidas"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Añadidas recientemente"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "(Desconocido)"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "No"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Auriculares (altavoces virtuales)"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Altavoces 5.1"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Altavoces 7.1"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Decodificar en Plaython"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Directo al receptor por HDMI"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Directo al receptor por cable óptico"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Directo al receptor por HDMI (con Atmos)"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid ""
+"<b>Plaython no recoge datos.</b> No tiene métricas, publicidad, cuentas ni rastreadores. Tu biblioteca,\n"
+"tus listas y tus ajustes se quedan en tu equipo.\n"
+"<br><br>Por su cuenta, solo se conecta a internet para esto, y se puede apagar:\n"
+"<ul>\n"
+"<li><b>Carátulas que faltan:</b> envía el artista y el álbum (o el título) a MusicBrainz, y baja la imagen de Cover Art\n"
+"Archive. Se apaga en <b>Ver → Buscar carátulas en internet</b>.</li>\n"
+"{updates}</ul>\n"
+"Como en cualquier conexión, esos servicios ven tu dirección IP y la versión de Plaython. Si abres una dirección de\n"
+"internet para reproducirla, Plaython se conecta a ella.\n"
+"<br><br>Para saber cuánto se usa, el autor solo mira los contadores públicos de descargas de GitHub y Launchpad."
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid ""
+"<li><b>Versiones nuevas:</b> pregunta a GitHub, una vez al día, cuál es la última. Se apaga en\n"
+"<b>Ayuda → Avisar de versiones nuevas</b>.</li>\n"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Al acabar la pista"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "15 minutos"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "30 minutos"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "1 hora"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "2 horas"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Volver"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Buscar (Ctrl+F)"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Añadir una carpeta…"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Versión de Plaython"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Memoria RAM que usa Plaython"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Visualización anterior"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Visualización siguiente (Ctrl+K)"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Ampliar la visualización"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Posición"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Ver la canción en primer plano (Ctrl+2)"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Canales de sonido que trae la pista"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Aleatorio"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Anterior"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+#: plaython/mainwindow.py plaython/mainwindow.py
+#: plaython/mainwindow.py
+msgid "Reproducir"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Detener"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Siguiente"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Repetir: no"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Silenciar"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Volumen"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Ecualizador (Ctrl+E)"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Sonido envolvente"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Mostrar la visualización"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Mostrar la cola"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Modo compacto"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Pantalla completa"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "&Archivo"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Abrir archivos…"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Abrir carpeta…"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Abrir URL…"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Carpetas de la biblioteca…"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Actualizar biblioteca"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+#: plaython/mainwindow.py
+msgid "Nueva lista…"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Importar lista M3U…"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Guardar la cola como lista…"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Salir"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "&Reproducción"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Reproducir / Pausa"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Pausar"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Retroceder 10 s"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Avanzar 10 s"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Subir volumen"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Bajar volumen"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Velocidad"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "No (sin pausas)"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "{seconds} segundos"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Fundido entre canciones"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Repetir tramo A-B"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Apagado automático"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "&Sonido"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Ecualizador…"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "&Vídeo"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Pista de audio"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Subtítulos"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Proporción"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Normal"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Girar"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Capítulos"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Imagen, subtítulos y sincronía…"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Desentrelazar"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Fotograma anterior"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Fotograma siguiente"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Capturar imagen"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Ve&r"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Biblioteca"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Reproducción en curso"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Buscar"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Ninguna (carátula)"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Visualización"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Siguiente visualización"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Tema"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "El del tema"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Color"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "El del sistema"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Idioma"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Información del archivo"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Buscar carátulas en internet"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Cola"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "A&yuda"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Instalar como aplicación"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Quitar del sistema"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Buscar actualizaciones"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Privacidad"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Acerca de Plaython"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "BIBLIOTECA"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "LISTAS"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Marca pistas con ♥ y aparecerán aquí."
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Aquí verás lo que más escuchas."
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Lista vacía. Añade pistas con el botón derecho."
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Añade tu carpeta de música o de vídeos."
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "No hay nada por aquí todavía."
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Mostrar la carátula"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Reproducir a continuación"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Añadir a la cola"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Añadir a favoritos"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Quitar de favoritos"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Editar información…"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Quitar de la lista"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Añadir a una lista"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "No se puede editar"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Nueva lista"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Importar lista"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+#, python-brace-format
+msgid "Listas M3U ({patterns})"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Cambiar nombre…"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Exportar a M3U…"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Eliminar lista"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Cambiar nombre"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Nombre repetido"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Ya existe una lista con ese nombre."
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Exportar lista"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "No se pudo exportar"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "¿Eliminar la lista «{name}»? Los archivos no se borran."
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Cola ({count})"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Quitar de la cola"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Guardar como lista…"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Vaciar la cola"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Abrir archivos"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Multimedia ({patterns});;Todos los archivos (*)"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Abrir carpeta"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Abrir URL"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Dirección (radio, vídeo o archivo):"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Dirección no válida"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Escribe la dirección completa, con http:// o https://"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Añadir carpeta a la biblioteca"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Analizando la biblioteca: {done} de {total}"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Biblioteca al día ({changes} cambios)"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Pausa"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Ecualizador (Ctrl+E): activado"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Sonido envolvente: {name}"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Suena: {sound}"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "La pista que suena no es {title}"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "No suena nada"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "esta pista"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "no"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "toda la cola"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Repetir: {mode}"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Quitar la visualización ({name})"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "El idioma cambia al volver a abrir Plaython"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Con {name} directo, el volumen, el ecualizador y el envolvente se ajustan en el receptor"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Sin subtítulos"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Cargar archivo…"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Ninguna"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Capítulo {number}"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Ninguno"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Cargar subtítulos"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Subtítulos ({patterns})"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Captura guardada en {path}"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "No hay ninguna imagen que capturar"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "¿Actualizar Plaython {old} a {version}?"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "¿Instalar Plaython como aplicación?"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Se cambia la copia instalada por esta."
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Aparecerá en el menú y en «Abrir con…» de tus canciones y vídeos. No pide contraseña y se quita en el menú Ayuda."
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Actualizar"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Instalar"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Ahora no"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "No se pudo instalar"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Plaython está instalado: búscalo en el menú o en «Abrir con…»"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Plaython no está instalado en el sistema"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "¿Quitar Plaython del sistema? La biblioteca y los ajustes se conservan."
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "No se pudo quitar"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Plaython ya no está instalado en el sistema"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "No se pudo comprobar si hay una versión nueva"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Tienes la última versión ({version})"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Hay una versión nueva: {version}"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Reproductor de música y vídeo de código abierto."
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Hecho por {author}"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "sus otros programas"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Web: {link}"
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Código: {link}"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Software libre con licencia GPL-3.0, sin ninguna garantía."
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Funciona gracias a {projects}."
+msgstr ""
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Carátulas de internet: {projects}."
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Créditos y licencias"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Dolby, DTS y los demás nombres son marcas de sus propietarios, sin relación con este proyecto."
+msgstr ""
+
+#: plaython/media.py plaython/media.py
+msgid "Este formato no admite etiquetas"
+msgstr ""
+
+#: plaython/player.py
+#, python-brace-format
+msgid "No se pudo reproducir: {title}"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Noche"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Medianoche"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Bosque"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Atardecer"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Ciruela"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Clásico"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Claro"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Sepia"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Lavanda"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Azul"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Turquesa"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Verde"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Amarillo"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Naranja"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Rojo"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Rosa"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Morado"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Elige algo para reproducir"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Duración"
+msgstr ""
+
+#: plaython/widgets.py
+msgid "Veces"
+msgstr ""

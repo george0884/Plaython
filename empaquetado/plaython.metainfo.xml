@@ -3,16 +3,21 @@
   <id>io.github.george0884.Plaython</id>
   <launchable type="desktop-id">plaython.desktop</launchable>
   <name>Plaython</name>
-  <summary>Reproductor de música y vídeo</summary>
+  <summary>Music and video player</summary>
+  <summary xml:lang="es">Reproductor de música y vídeo</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
   <developer id="io.github.george0884"><name>Oldtheone</name></developer>
   <description>
-    <p>Reúne la biblioteca de Windows Media Player, los atajos y el aire clásico de Winamp y las herramientas de vídeo de VLC.</p>
+    <p>Brings together the library of Windows Media Player, the shortcuts and classic feel of Winamp, and the video tools of VLC.</p>
+    <p xml:lang="es">Reúne la biblioteca de Windows Media Player, los atajos y el aire clásico de Winamp y las herramientas de vídeo de VLC.</p>
     <ul>
-      <li>Biblioteca, listas, favoritos y carátulas</li>
-      <li>Ecualizador, fundido, sonido envolvente, Dolby y DTS</li>
-      <li>Visualizaciones, vídeo, subtítulos y capítulos</li>
+      <li>Library, playlists, favorites and cover art</li>
+      <li xml:lang="es">Biblioteca, listas, favoritos y carátulas</li>
+      <li>Equalizer, crossfade, surround sound, Dolby and DTS</li>
+      <li xml:lang="es">Ecualizador, fundido, sonido envolvente, Dolby y DTS</li>
+      <li>Visualizations, video, subtitles and chapters</li>
+      <li xml:lang="es">Visualizaciones, vídeo, subtítulos y capítulos</li>
     </ul>
   </description>
   <url type="homepage">https://george0884.github.io/Plaython/</url>
@@ -20,6 +25,10 @@
   <screenshots>
     <screenshot type="default"><image>https://george0884.github.io/Plaython/noche.webp</image></screenshot>
   </screenshots>
+  <languages>
+    <lang percentage="100">es</lang>
+    <lang percentage="100">en</lang>
+  </languages>
   <content_rating type="oars-1.1"/>
   <provides><binary>plaython</binary></provides>
 </component>

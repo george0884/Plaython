@@ -7,16 +7,17 @@ import mpv
 from PySide6.QtCore import QElapsedTimer, QObject, QTimer, Signal
 
 from .equalizer import eq_filter
+from .i18n import N_, decimal, tr
 
 VISUALIZATIONS = {
-    "Barras": "[aid1]showfreqs=s=1280x720:mode=bar:ascale=log:fscale=log:win_size=2048"
+    N_("Barras"): "[aid1]showfreqs=s=1280x720:mode=bar:ascale=log:fscale=log:win_size=2048"
     ":colors=0x3aa0ff|0x7ee0ff,format=yuv420p[vo]",
     # Como los reproductores de los 90: barras en bloques verdes, amarillos y rojos según la altura, con el tope
     # que queda arriba y baja de a poco (lagfun recuerda la altura y se apaga; el tope es el borde de lo recordado).
     # Se dibuja el doble de alto y se usa la mitad de arriba: 60 dB en vez de 120, así se mueven con la música.
     # Todo en una sola cadena y en chico (40x180): una segunda fuente de imagen arranca en 0 y, al adelantar o
     # recuperar la sesión, tiene que fabricar todos los cuadros hasta ahí y congela la ventana.
-    "Barras clásicas": "[aid1]showfreqs=s=40x360:mode=bar:ascale=log:fscale=log:win_size=2048:colors=white,"
+    N_("Barras clásicas"): "[aid1]showfreqs=s=40x360:mode=bar:ascale=log:fscale=log:win_size=2048:colors=white,"
     "crop=40:180:0:0,format=gray,lagfun=decay=0.95,"
     "geq=lum='if(gte(lum(X\\,Y)\\,250)+gt(lum(X\\,Y)\\,60)*lte(lum(X\\,Y-3)\\,60)\\,255\\,0)',format=gbrp,"
     # Rojo arriba, amarillo al medio, verde abajo
@@ -26,9 +27,9 @@ VISUALIZATIONS = {
     # Bloques: una línea negra cada 4 columnas y cada 3 filas, y después se agranda sin suavizar
     "scale=160x180:flags=neighbor,drawgrid=w=4:h=3:t=1:c=black,"
     "scale=1280x720:flags=neighbor,setsar=1,format=yuv420p[vo]",
-    "Espectro": "[aid1]showcqt=s=1280x720:r=30:axis=0,format=yuv420p[vo]",
-    "Ondas": "[aid1]showwaves=s=1280x720:mode=cline:r=30:colors=0x3aa0ff|0x7ee0ff,format=yuv420p[vo]",
-    "Osciloscopio": "[aid1]avectorscope=s=720x720:r=30:zoom=2:rc=40:gc=160:bc=255,format=yuv420p[vo]",
+    N_("Espectro"): "[aid1]showcqt=s=1280x720:r=30:axis=0,format=yuv420p[vo]",
+    N_("Ondas"): "[aid1]showwaves=s=1280x720:mode=cline:r=30:colors=0x3aa0ff|0x7ee0ff,format=yuv420p[vo]",
+    N_("Osciloscopio"): "[aid1]avectorscope=s=720x720:r=30:zoom=2:rc=40:gc=160:bc=255,format=yuv420p[vo]",
 }
 # Modo de sonido envolvente -> canales que se piden a la salida de audio
 SURROUND = {"": "auto-safe", "headphones": "stereo", "5.1": "5.1", "7.1": "7.1"}
@@ -58,8 +59,8 @@ def layout_name(layout: str, channels: int) -> str:
     """Nombre corriente de una disposición de canales de mpv: '5.1(side)' -> '5.1'."""
     name = layout.split("(")[0]
     if name in ("mono", "stereo"):
-        return {"mono": "Mono", "stereo": "Estéreo"}[name]
-    return name if name.replace(".", "").isdigit() else f"{channels} canales"
+        return tr("Mono") if name == "mono" else tr("Estéreo")
+    return name if name.replace(".", "").isdigit() else tr("{channels} canales").format(channels=channels)
 
 
 def quality_text(codec: str, rate: int, bitrate: float, bits: int) -> str:
@@ -69,11 +70,11 @@ def quality_text(codec: str, rate: int, bitrate: float, bits: int) -> str:
     if codec and codec not in CODEC_NAMES:  # Dolby y DTS ya salen junto a los canales
         parts.append("PCM" if pcm else FORMAT_NAMES.get(codec, codec.upper()))
     if pcm or codec in LOSSLESS:
-        parts.append("Hi-Res" if bits >= 24 or rate > 48000 else "Sin pérdida")
+        parts.append("Hi-Res" if bits >= 24 or rate > 48000 else tr("Sin pérdida"))
         if bits:
             parts.append(f"{bits} bits")
     if rate:
-        parts.append(f"{rate / 1000:g} kHz".replace(".", ","))
+        parts.append(decimal(f"{rate / 1000:g} kHz"))
     if bitrate >= 1000:
         parts.append(f"{bitrate / 1000:.0f} kb/s")
     return " · ".join(parts)
@@ -445,10 +446,10 @@ class Engine(QObject):
         """Marca A, luego B y luego borra el tramo. Devuelve qué se ha hecho."""
         self.mpv.command("ab-loop")
         if self.mpv["ab-loop-a"] in ("no", None, False):
-            return "Tramo A-B desactivado"
+            return tr("Tramo A-B desactivado")
         if self.mpv["ab-loop-b"] in ("no", None, False):
-            return "Inicio del tramo marcado (A)"
-        return "Repitiendo el tramo A-B"
+            return tr("Inicio del tramo marcado (A)")
+        return tr("Repitiendo el tramo A-B")
 
     @property
     def looping(self) -> bool:
@@ -468,7 +469,7 @@ class Engine(QObject):
         """Dolby o DTS, con su nombre comercial; vacío para los demás formatos."""
         name = CODEC_NAMES.get(stream.get("codec"), "")
         atmos = "atmos" in (stream.get("codec-profile") or "").lower()  # mpv antiguos no dan el perfil
-        return f"{name} con Atmos" if name and atmos else name
+        return tr("{name} con Atmos").format(name=name) if name and atmos else name
 
     @property
     def codec_family(self) -> str:
@@ -505,17 +506,17 @@ class Engine(QObject):
         get = self.mpv._get_property
         result = {}
         for label, name, form in (
-            ("Formato", "file-format", str),
-            ("Tamaño", "file-size", lambda v: f"{v / 1048576:.1f} MB"),
-            ("Vídeo", "video-codec", str),
-            ("Resolución", "video-params/w", lambda v: f"{v} × {get('video-params/h')}"),
-            ("Fotogramas", "container-fps", lambda v: f"{v:.3g} fps"),
-            ("Aceleración", "hwdec-current", str),
-            ("Audio", "audio-codec", str),
-            ("Muestreo", "audio-params/samplerate", lambda v: f"{v} Hz"),
-            ("Canales", "audio-params/hr-channels", str),
-            ("Salida", "audio-out-params/hr-channels", str),
-            ("Tasa de audio", "audio-bitrate", lambda v: f"{v / 1000:.0f} kb/s"),
+            (N_("Formato"), "file-format", str),
+            (N_("Tamaño"), "file-size", lambda v: f"{v / 1048576:.1f} MB"),
+            (N_("Vídeo"), "video-codec", str),
+            (N_("Resolución"), "video-params/w", lambda v: f"{v} × {get('video-params/h')}"),
+            (N_("Fotogramas"), "container-fps", lambda v: f"{v:.3g} fps"),
+            (N_("Aceleración"), "hwdec-current", str),
+            (N_("Audio"), "audio-codec", str),
+            (N_("Muestreo"), "audio-params/samplerate", lambda v: f"{v} Hz"),
+            (N_("Canales"), "audio-params/hr-channels", str),
+            (N_("Salida"), "audio-out-params/hr-channels", str),
+            (N_("Tasa de audio"), "audio-bitrate", lambda v: f"{v / 1000:.0f} kb/s"),
         ):
             try:
                 value = get(name)
@@ -528,7 +529,7 @@ class Engine(QObject):
             result["Audio"] = self._codec_name(stream)
         if self.passthrough:
             result["Canales"] = stream.get("demux-channels", result.get("Canales", ""))
-            result["Salida"] = "Directa al receptor, sin decodificar"
+            result["Salida"] = tr("Directa al receptor, sin decodificar")
         return result
 
     def screenshot(self, path: str) -> None:

@@ -36,11 +36,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import __version__, covers, equalizer, integration, updates
+from . import __version__, covers, equalizer, i18n, integration, updates
 from .desktop import Desktop
 from .dialogs import AdjustDialog, FoldersDialog, TagDialog, WelcomeDialog
 from .engine import PASSTHROUGH, SURROUND, VISUALIZATIONS, Engine
 from .eqwindow import EqualizerDialog
+from .i18n import N_, tr
 from .library import Library, fold
 from .media import (
     MEDIA_EXTS,
@@ -78,35 +79,35 @@ from .widgets import (
 
 ROLE = Qt.ItemDataRole.UserRole
 SPEEDS = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
-ASPECTS = {"Automática": "-1", "16:9": "16:9", "4:3": "4:3", "21:9": "21:9"}
+ASPECTS = {N_("Automática"): "-1", "16:9": "16:9", "4:3": "4:3", "21:9": "21:9"}
 VIEW_NAMES = {
-    "songs": "Canciones",
-    "artist": "Artistas",
-    "album": "Álbumes",
-    "genre": "Géneros",
-    "videos": "Vídeos",
-    "favorites": "Favoritos",
-    "most_played": "Más reproducidas",
-    "recent": "Añadidas recientemente",
+    "songs": N_("Canciones"),
+    "artist": N_("Artistas"),
+    "album": N_("Álbumes"),
+    "genre": N_("Géneros"),
+    "videos": N_("Vídeos"),
+    "favorites": N_("Favoritos"),
+    "most_played": N_("Más reproducidas"),
+    "recent": N_("Añadidas recientemente"),
 }
-UNKNOWN = "(Desconocido)"
+UNKNOWN = N_("(Desconocido)")
 SURROUND_NAMES = {
-    "No": "",
-    "Auriculares (altavoces virtuales)": "headphones",
-    "Altavoces 5.1": "5.1",
-    "Altavoces 7.1": "7.1",
+    N_("No"): "",
+    N_("Auriculares (altavoces virtuales)"): "headphones",
+    N_("Altavoces 5.1"): "5.1",
+    N_("Altavoces 7.1"): "7.1",
 }
 PASSTHROUGH_NAMES = {
-    "": "Decodificar en Plaython",
-    "hdmi": "Directo al receptor por HDMI",
-    "optical": "Directo al receptor por cable óptico",
+    "": N_("Decodificar en Plaython"),
+    "hdmi": N_("Directo al receptor por HDMI"),
+    "optical": N_("Directo al receptor por cable óptico"),
 }
-ATMOS_NAMES = {"hdmi": "Directo al receptor por HDMI (con Atmos)"}
+ATMOS_NAMES = {"hdmi": N_("Directo al receptor por HDMI (con Atmos)")}
 AUTHOR = "https://george0884.github.io/"
 WEB = "https://george0884.github.io/Plaython/"
 CODE = "https://github.com/george0884/Plaython"
 CREDITS = "https://github.com/george0884/Plaython/blob/main/CREDITOS.md"
-PRIVACY = """<b>Plaython no recoge datos.</b> No tiene métricas, publicidad, cuentas ni rastreadores. Tu biblioteca,
+PRIVACY = N_("""<b>Plaython no recoge datos.</b> No tiene métricas, publicidad, cuentas ni rastreadores. Tu biblioteca,
 tus listas y tus ajustes se quedan en tu equipo.
 <br><br>Por su cuenta, solo se conecta a internet para esto, y se puede apagar:
 <ul>
@@ -115,13 +116,25 @@ Archive. Se apaga en <b>Ver → Buscar carátulas en internet</b>.</li>
 {updates}</ul>
 Como en cualquier conexión, esos servicios ven tu dirección IP y la versión de Plaython. Si abres una dirección de
 internet para reproducirla, Plaython se conecta a ella.
-<br><br>Para saber cuánto se usa, el autor solo mira los contadores públicos de descargas de GitHub y Launchpad."""
-PRIVACY_UPDATES = """<li><b>Versiones nuevas:</b> pregunta a GitHub, una vez al día, cuál es la última. Se apaga en
+<br><br>Para saber cuánto se usa, el autor solo mira los contadores públicos de descargas de GitHub y Launchpad.""")
+PRIVACY_UPDATES = N_("""<li><b>Versiones nuevas:</b> pregunta a GitHub, una vez al día, cuál es la última. Se apaga en
 <b>Ayuda → Avisar de versiones nuevas</b>.</li>
-"""
+""")
 CODEC_FAMILY_NAMES = {"dolby": "Dolby", "dts": "DTS"}
-CROSSFADES = {"No (sin pausas)": 0, **{f"{seconds} segundos": seconds for seconds in (2, 4, 6, 8, 12)}}
-SLEEP = {"No": 0, "Al acabar la pista": -1, "15 minutos": 15, "30 minutos": 30, "1 hora": 60, "2 horas": 120}
+CROSSFADES = (0, 2, 4, 6, 8, 12)
+SLEEP = {
+    N_("No"): 0,
+    N_("Al acabar la pista"): -1,
+    N_("15 minutos"): 15,
+    N_("30 minutos"): 30,
+    N_("1 hora"): 60,
+    N_("2 horas"): 120,
+}
+
+
+def _keys(options: dict) -> dict:
+    """Las opciones de un menú, con su texto traducido."""
+    return {tr(text): value for text, value in options.items()}
 
 
 def memory_in_use() -> int:
@@ -230,12 +243,12 @@ class MainWindow(QMainWindow):
         self.sidebar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self._fill_sidebar()
 
-        self.back = tool_button("back", "Volver")
+        self.back = tool_button("back", tr("Volver"))
         self.heading = QLabel()
         self.heading.setStyleSheet("font-size: 16pt; font-weight: 600;")
         self.count = QLabel()
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Buscar (Ctrl+F)")
+        self.search.setPlaceholderText(tr("Buscar (Ctrl+F)"))
         self.search.setClearButtonEnabled(True)
         self.search.setMaximumWidth(280)
         header = QHBoxLayout()
@@ -274,7 +287,7 @@ class MainWindow(QMainWindow):
         welcome = QWidget()
         self.empty_label = QLabel()
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.empty_button = QPushButton("Añadir una carpeta…")
+        self.empty_button = QPushButton(tr("Añadir una carpeta…"))
         column = QVBoxLayout(welcome)
         column.addStretch()
         column.addWidget(self.empty_label)
@@ -317,12 +330,12 @@ class MainWindow(QMainWindow):
         # La versión, abajo a la izquierda, debajo de la biblioteca
         self.version_label = QLabel(f"Plaython {__version__}")
         self.version_label.setObjectName("version")
-        self.version_label.setToolTip("Versión de Plaython")
+        self.version_label.setToolTip(tr("Versión de Plaython"))
         self.version_label.setOpenExternalLinks(True)
         # La memoria, abajo a la derecha
         self.memory_label = QLabel()
         self.memory_label.setObjectName("memory")
-        self.memory_label.setToolTip("Memoria RAM que usa Plaython")
+        self.memory_label.setToolTip(tr("Memoria RAM que usa Plaython"))
         self.statusBar().addPermanentWidget(self.memory_label)
         left = QWidget()
         side = QVBoxLayout(left)
@@ -351,9 +364,9 @@ class MainWindow(QMainWindow):
         self.visual_name = QLabel()
         self.visual_name.setMinimumWidth(130)
         self.visual_name.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.visual_previous = tool_button("back", "Visualización anterior", 14)
-        self.visual_next = tool_button("forward", "Visualización siguiente (Ctrl+K)", 14)
-        self.visual_expand = tool_button("expand", "Ampliar la visualización", 14)
+        self.visual_previous = tool_button("back", tr("Visualización anterior"), 14)
+        self.visual_next = tool_button("forward", tr("Visualización siguiente (Ctrl+K)"), 14)
+        self.visual_expand = tool_button("expand", tr("Ampliar la visualización"), 14)
         bar = QHBoxLayout()
         bar.setContentsMargins(8, 2, 8, 2)
         bar.addStretch()
@@ -385,46 +398,46 @@ class MainWindow(QMainWindow):
         self.elapsed, self.total = QLabel("0:00"), QLabel("0:00")
         self.seek = ClickSlider()
         self.seek.setRange(0, 0)
-        self.seek.setAccessibleName("Posición")
+        self.seek.setAccessibleName(tr("Posición"))
         progress = QHBoxLayout()
         progress.addWidget(self.elapsed)
         progress.addWidget(self.seek, 1)
         progress.addWidget(self.total)
 
-        self.thumb = ClickLabel("Ver la canción en primer plano (Ctrl+2)")
+        self.thumb = ClickLabel(tr("Ver la canción en primer plano (Ctrl+2)"))
         self.thumb.setFixedSize(48, 48)
         self.thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.info = QLabel()
         self.info.setTextFormat(Qt.TextFormat.PlainText)
         self.info.setMinimumWidth(60)
         self.sound_label = QLabel(objectName="sound")
-        self.sound_label.setToolTip("Canales de sonido que trae la pista")
+        self.sound_label.setToolTip(tr("Canales de sonido que trae la pista"))
         self.sound_label.hide()
         self.quality_label = QLabel(objectName="quality")
         self.quality_label.setMinimumWidth(1)  # en una ventana estrecha se recorta en vez de empujar
         self.quality_label.hide()
         self._file_quality = (0, 0)
 
-        self.shuffle_button = tool_button("shuffle", "Aleatorio")
-        self.previous_button = tool_button("previous", "Anterior", 24)
-        self.play_button = tool_button("play", "Reproducir", 34)
-        self.stop_button = tool_button("stop", "Detener")
-        self.next_button = tool_button("next", "Siguiente", 24)
-        self.repeat_button = tool_button("repeat", "Repetir: no")
-        self.mute_button = tool_button("volume", "Silenciar")
+        self.shuffle_button = tool_button("shuffle", tr("Aleatorio"))
+        self.previous_button = tool_button("previous", tr("Anterior"), 24)
+        self.play_button = tool_button("play", tr("Reproducir"), 34)
+        self.stop_button = tool_button("stop", tr("Detener"))
+        self.next_button = tool_button("next", tr("Siguiente"), 24)
+        self.repeat_button = tool_button("repeat", tr("Repetir: no"))
+        self.mute_button = tool_button("volume", tr("Silenciar"))
         self.volume = ClickSlider()
         self.volume.setRange(0, 100)
         self.volume.setMinimumWidth(60)  # cede sitio para que la ventana quepa en media pantalla
         self.volume.setMaximumWidth(100)
         self.volume.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.volume.setAccessibleName("Volumen")
-        self.equalizer_button = sound_button("EQ", "Ecualizador (Ctrl+E)")
-        self.surround_button = sound_button("Surround", "Sonido envolvente")
+        self.volume.setAccessibleName(tr("Volumen"))
+        self.equalizer_button = sound_button("EQ", tr("Ecualizador (Ctrl+E)"))
+        self.surround_button = sound_button("Surround", tr("Sonido envolvente"))
         self.codec_buttons = {family: sound_button(name, name) for family, name in CODEC_FAMILY_NAMES.items()}
-        self.visualization_button = tool_button("visualization", "Mostrar la visualización")
-        self.queue_button = tool_button("queue", "Mostrar la cola")
-        self.mini_button = tool_button("mini", "Modo compacto")
-        self.fullscreen_button = tool_button("fullscreen", "Pantalla completa")
+        self.visualization_button = tool_button("visualization", tr("Mostrar la visualización"))
+        self.queue_button = tool_button("queue", tr("Mostrar la cola"))
+        self.mini_button = tool_button("mini", tr("Modo compacto"))
+        self.fullscreen_button = tool_button("fullscreen", tr("Pantalla completa"))
 
         left, right = QWidget(), QWidget()
         side = QHBoxLayout(left)
@@ -503,48 +516,49 @@ class MainWindow(QMainWindow):
 
     def _build_menus(self) -> None:
         bar = self.menuBar()
-        menu = bar.addMenu("&Archivo")
-        self._action(menu, "Abrir archivos…", self.open_files, "Ctrl+O")
-        self._action(menu, "Abrir carpeta…", self.open_folder, "Ctrl+Shift+O")
-        self._action(menu, "Abrir URL…", self.open_url, "Ctrl+U")
+        menu = bar.addMenu(tr("&Archivo"))
+        self._action(menu, tr("Abrir archivos…"), self.open_files, "Ctrl+O")
+        self._action(menu, tr("Abrir carpeta…"), self.open_folder, "Ctrl+Shift+O")
+        self._action(menu, tr("Abrir URL…"), self.open_url, "Ctrl+U")
         menu.addSeparator()
-        self._action(menu, "Carpetas de la biblioteca…", self.edit_folders)
-        self._action(menu, "Actualizar biblioteca", self.start_scan, "F5")
+        self._action(menu, tr("Carpetas de la biblioteca…"), self.edit_folders)
+        self._action(menu, tr("Actualizar biblioteca"), self.start_scan, "F5")
         menu.addSeparator()
-        self._action(menu, "Nueva lista…", self.new_playlist, "Ctrl+N")
-        self._action(menu, "Importar lista M3U…", self.import_playlist)
-        self._action(menu, "Guardar la cola como lista…", self.save_queue, "Ctrl+S")
+        self._action(menu, tr("Nueva lista…"), self.new_playlist, "Ctrl+N")
+        self._action(menu, tr("Importar lista M3U…"), self.import_playlist)
+        self._action(menu, tr("Guardar la cola como lista…"), self.save_queue, "Ctrl+S")
         menu.addSeparator()
-        self._action(menu, "Salir", self.close, "Ctrl+Q")
+        self._action(menu, tr("Salir"), self.close, "Ctrl+Q")
 
-        menu = bar.addMenu("&Reproducción")
-        self._action(menu, "Reproducir / Pausa", self.player.toggle, "Space; X")
-        self._action(menu, "Detener", self.player.stop, "V")
-        self._action(menu, "Pausar", self.player.pause, "C")
-        self._action(menu, "Anterior", self.player.previous, "Z; Ctrl+Left")
-        self._action(menu, "Siguiente", self.player.next, "B; Ctrl+Right")
-        self._action(menu, "Retroceder 10 s", lambda: self.skip(-10), "Shift+Left")
-        self._action(menu, "Avanzar 10 s", lambda: self.skip(10), "Shift+Right")
+        menu = bar.addMenu(tr("&Reproducción"))
+        self._action(menu, tr("Reproducir / Pausa"), self.player.toggle, "Space; X")
+        self._action(menu, tr("Detener"), self.player.stop, "V")
+        self._action(menu, tr("Pausar"), self.player.pause, "C")
+        self._action(menu, tr("Anterior"), self.player.previous, "Z; Ctrl+Left")
+        self._action(menu, tr("Siguiente"), self.player.next, "B; Ctrl+Right")
+        self._action(menu, tr("Retroceder 10 s"), lambda: self.skip(-10), "Shift+Left")
+        self._action(menu, tr("Avanzar 10 s"), lambda: self.skip(10), "Shift+Right")
         menu.addSeparator()
-        self._action(menu, "Subir volumen", lambda: self.set_volume(self.volume.value() + 5), "Ctrl+Up")
-        self._action(menu, "Bajar volumen", lambda: self.set_volume(self.volume.value() - 5), "Ctrl+Down")
-        self._action(menu, "Silenciar", self.toggle_mute, "Ctrl+M")
+        self._action(menu, tr("Subir volumen"), lambda: self.set_volume(self.volume.value() + 5), "Ctrl+Up")
+        self._action(menu, tr("Bajar volumen"), lambda: self.set_volume(self.volume.value() - 5), "Ctrl+Down")
+        self._action(menu, tr("Silenciar"), self.toggle_mute, "Ctrl+M")
         menu.addSeparator()
         speeds = {f"{speed:g}×": speed for speed in SPEEDS}
-        self._choices(menu.addMenu("Velocidad"), speeds, 1.0, self.engine.set_speed)
+        self._choices(menu.addMenu(tr("Velocidad")), speeds, 1.0, self.engine.set_speed)
         saved = int(self.settings.value("crossfade", 0))
-        self.player.crossfade = saved if saved in CROSSFADES.values() else 0
-        self._choices(menu.addMenu("Fundido entre canciones"), CROSSFADES, self.player.crossfade, self.set_crossfade)
-        self._action(menu, "Repetir tramo A-B", self.cycle_ab_loop, "Ctrl+R")
-        self.sleep_actions = self._choices(menu.addMenu("Apagado automático"), SLEEP, 0, self.set_sleep)
+        self.player.crossfade = saved if saved in CROSSFADES else 0
+        fades = {tr("{seconds} segundos").format(seconds=s) if s else tr("No (sin pausas)"): s for s in CROSSFADES}
+        self._choices(menu.addMenu(tr("Fundido entre canciones")), fades, self.player.crossfade, self.set_crossfade)
+        self._action(menu, tr("Repetir tramo A-B"), self.cycle_ab_loop, "Ctrl+R")
+        self.sleep_actions = self._choices(menu.addMenu(tr("Apagado automático")), _keys(SLEEP), 0, self.set_sleep)
 
-        menu = bar.addMenu("&Sonido")
-        self._action(menu, "Ecualizador…", self.show_equalizer, "Ctrl+E")
+        menu = bar.addMenu(tr("&Sonido"))
+        self._action(menu, tr("Ecualizador…"), self.show_equalizer, "Ctrl+E")
         saved = self.settings.value("surround", "")
         saved = saved if saved in SURROUND else ""
         self.engine.set_surround(saved)
-        submenu = menu.addMenu("Sonido envolvente")
-        self._choices(submenu, SURROUND_NAMES, saved, self.set_surround)
+        submenu = menu.addMenu(tr("Sonido envolvente"))
+        self._choices(submenu, _keys(SURROUND_NAMES), saved, self.set_surround)
         self.surround_button.setMenu(submenu)  # el botón abre el mismo menú
         self._surround = saved
         both = self.settings.value("passthrough", "")  # hasta la 0.7 había un solo ajuste para los dos
@@ -560,75 +574,83 @@ class MainWindow(QMainWindow):
             submenu.addSeparator()
             options = PASSTHROUGH_NAMES | ATMOS_NAMES if family == "dolby" else PASSTHROUGH_NAMES
             choose = partial(self.set_passthrough, family)
-            self._choices(submenu, {text: mode for mode, text in options.items()}, saved, choose)
+            self._choices(submenu, {tr(text): mode for mode, text in options.items()}, saved, choose)
             self.codec_buttons[family].setMenu(submenu)
         self._mark_sound()
 
-        menu = bar.addMenu("&Vídeo")
-        self.audio_menu = menu.addMenu("Pista de audio")
-        self.subtitle_menu = menu.addMenu("Subtítulos")
-        self._choices(menu.addMenu("Proporción"), ASPECTS, "-1", self.engine.set_aspect)
-        turns = {"Normal": 0, "90°": 90, "180°": 180, "270°": 270}
-        self._choices(menu.addMenu("Girar"), turns, 0, lambda v: self.engine.set_option("video-rotate", v))
-        self.chapter_menu = menu.addMenu("Capítulos")
+        menu = bar.addMenu(tr("&Vídeo"))
+        self.audio_menu = menu.addMenu(tr("Pista de audio"))
+        self.subtitle_menu = menu.addMenu(tr("Subtítulos"))
+        self._choices(menu.addMenu(tr("Proporción")), _keys(ASPECTS), "-1", self.engine.set_aspect)
+        turns = {tr("Normal"): 0, "90°": 90, "180°": 180, "270°": 270}
+        self._choices(menu.addMenu(tr("Girar")), turns, 0, lambda v: self.engine.set_option("video-rotate", v))
+        self.chapter_menu = menu.addMenu(tr("Capítulos"))
         self.chapter_menu.aboutToShow.connect(self._fill_chapters)
         menu.addSeparator()
-        self._action(menu, "Imagen, subtítulos y sincronía…", self.show_adjust, "Ctrl+I")
-        self._action(menu, "Desentrelazar", lambda on: self.engine.set_option("deinterlace", on), "D", checkable=True)
-        self._action(menu, "Fotograma anterior", lambda: self.engine.frame_step(True), ",")
-        self._action(menu, "Fotograma siguiente", self.engine.frame_step, ".")
-        self._action(menu, "Capturar imagen", self.take_screenshot, "Ctrl+P")
+        self._action(menu, tr("Imagen, subtítulos y sincronía…"), self.show_adjust, "Ctrl+I")
+        self._action(
+            menu, tr("Desentrelazar"), lambda on: self.engine.set_option("deinterlace", on), "D", checkable=True
+        )
+        self._action(menu, tr("Fotograma anterior"), lambda: self.engine.frame_step(True), ",")
+        self._action(menu, tr("Fotograma siguiente"), self.engine.frame_step, ".")
+        self._action(menu, tr("Capturar imagen"), self.take_screenshot, "Ctrl+P")
         self.audio_menu.aboutToShow.connect(lambda: self._fill_streams("audio"))
         self.subtitle_menu.aboutToShow.connect(lambda: self._fill_streams("sub"))
 
-        menu = bar.addMenu("Ve&r")
-        self._action(menu, "Biblioteca", self.show_library, "Ctrl+1")
-        self._action(menu, "Reproducción en curso", self.show_now_playing, "Ctrl+2")
-        self._action(menu, "Buscar", self.focus_search, "Ctrl+F")
-        names = {"Ninguna (carátula)": "", **{name: name for name in VISUALIZATIONS}}
+        menu = bar.addMenu(tr("Ve&r"))
+        self._action(menu, tr("Biblioteca"), self.show_library, "Ctrl+1")
+        self._action(menu, tr("Reproducción en curso"), self.show_now_playing, "Ctrl+2")
+        self._action(menu, tr("Buscar"), self.focus_search, "Ctrl+F")
+        names = {tr("Ninguna (carátula)"): "", **{tr(name): name for name in VISUALIZATIONS}}
         saved = self.settings.value("visualization", "")
         self.player.visualization = saved if saved in VISUALIZATIONS else ""
         last = self.player.visualization or self.settings.value("last_visualization", "")
         self._last_visualization = last if last in VISUALIZATIONS else next(iter(VISUALIZATIONS))
-        submenu = menu.addMenu("Visualización")
+        submenu = menu.addMenu(tr("Visualización"))
         self.visualization_actions = self._choices(submenu, names, self.player.visualization, self.set_visualization)
         submenu.addSeparator()
-        self._action(submenu, "Siguiente visualización", self.next_visualization, "Ctrl+K")
-        submenu = menu.addMenu("Tema")
-        self.theme_actions = self._choices(submenu, {name: name for name in THEMES}, self._theme, self.set_theme)
+        self._action(submenu, tr("Siguiente visualización"), self.next_visualization, "Ctrl+K")
+        submenu = menu.addMenu(tr("Tema"))
+        self.theme_actions = self._choices(submenu, {tr(name): name for name in THEMES}, self._theme, self.set_theme)
         submenu.insertSeparator(self.theme_actions[LIGHT_THEMES[0]])
-        names = {"El del tema": "", **{name: name for name in ACCENTS}}
-        self.accent_actions = self._choices(menu.addMenu("Color"), names, self._accent, self.set_accent)
+        names = {tr("El del tema"): "", **{tr(name): name for name in ACCENTS}}
+        self.accent_actions = self._choices(menu.addMenu(tr("Color")), names, self._accent, self.set_accent)
         for name, shades in ACCENTS.items():
             self.accent_actions[name].setIcon(color_icon(shades[0]))
-        self._action(menu, "Información del archivo", self.show_details, "Ctrl+J")
-        self.online_action = self._action(menu, "Buscar carátulas en internet", self.set_online_covers, checkable=True)
+        names = {tr("El del sistema"): "", **{name: code for code, name in i18n.available().items()}}
+        saved = self.settings.value("language", "")
+        saved = saved if saved in names.values() else ""
+        self.language_actions = self._choices(menu.addMenu(tr("Idioma")), names, saved, self.set_language)
+        self._action(menu, tr("Información del archivo"), self.show_details, "Ctrl+J")
+        self.online_action = self._action(
+            menu, tr("Buscar carátulas en internet"), self.set_online_covers, checkable=True
+        )
         self.online_action.setChecked(self.online_covers)
         menu.addSeparator()
-        self.queue_action = self._action(menu, "Cola", self.queue_panel.setVisible, "Ctrl+L", checkable=True)
+        self.queue_action = self._action(menu, tr("Cola"), self.queue_panel.setVisible, "Ctrl+L", checkable=True)
         self.queue_action.setChecked(True)
-        self._action(menu, "Modo compacto", self.toggle_mini, "Ctrl+3")
-        self._action(menu, "Pantalla completa", self.toggle_fullscreen, "F11; F")
+        self._action(menu, tr("Modo compacto"), self.toggle_mini, "Ctrl+3")
+        self._action(menu, tr("Pantalla completa"), self.toggle_fullscreen, "F11; F")
         leave = QAction(self)
         leave.setShortcut(QKeySequence("Esc"))
         leave.triggered.connect(self.leave_fullscreen)
         self.addAction(leave)
 
-        menu = bar.addMenu("A&yuda")
+        menu = bar.addMenu(tr("A&yuda"))
         if integration.available():
-            self._action(menu, "Instalar como aplicación", self.install_app)
-            self._action(menu, "Quitar del sistema", self.uninstall_app)
+            self._action(menu, tr("Instalar como aplicación"), self.install_app)
+            self._action(menu, tr("Quitar del sistema"), self.uninstall_app)
             menu.addSeparator()
         self.notices_action = None
         if updates.channel() != "apt":  # con apt avisa y actualiza el propio sistema
-            self._action(menu, "Buscar actualizaciones", lambda: self.check_updates(asked=True))
+            self._action(menu, tr("Buscar actualizaciones"), lambda: self.check_updates(asked=True))
             self.notices_action = self._action(
-                menu, "Avisar de versiones nuevas", self.set_update_notices, checkable=True
+                menu, tr("Avisar de versiones nuevas"), self.set_update_notices, checkable=True
             )
             self.notices_action.setChecked(self.settings.value("update_notices", True, type=bool))
             menu.addSeparator()
-        self._action(menu, "Privacidad", self.privacy)
-        self._action(menu, "Acerca de Plaython", self.about)
+        self._action(menu, tr("Privacidad"), self.privacy)
+        self._action(menu, tr("Acerca de Plaython"), self.about)
 
     def _connect(self) -> None:
         self.sidebar.currentItemChanged.connect(self._on_sidebar)
@@ -703,11 +725,11 @@ class MainWindow(QMainWindow):
             item.setExpanded(True)
             return item
 
-        now = QTreeWidgetItem(self.sidebar, ["Reproducción en curso"])
+        now = QTreeWidgetItem(self.sidebar, [tr("Reproducción en curso")])
         now.setData(0, ROLE, ("now", None))
-        library = section("BIBLIOTECA")
-        playlists = section("LISTAS")
-        entries = [(library, name, (key, None)) for key, name in VIEW_NAMES.items()]
+        library = section(tr("BIBLIOTECA"))
+        playlists = section(tr("LISTAS"))
+        entries = [(library, tr(name), (key, None)) for key, name in VIEW_NAMES.items()]
         entries += [(playlists, p["name"], ("playlist", p["id"])) for p in self.library.playlists()]
         for parent, name, key in entries:
             item = QTreeWidgetItem(parent, [name])
@@ -739,16 +761,16 @@ class MainWindow(QMainWindow):
         grouped = name in ("artist", "album", "genre")
         self.back.setVisible(grouped and value is not None)
         if grouped and value is None:
-            self.heading.setText(VIEW_NAMES[name])
+            self.heading.setText(tr(VIEW_NAMES[name]))
             self._fill_groups()
             return
         if grouped:
-            tracks, title = self.library.group_tracks(name, value), value or UNKNOWN
+            tracks, title = self.library.group_tracks(name, value), value or tr(UNKNOWN)
         elif name == "playlist":
             tracks = self.library.playlist_tracks(value)
             title = next((p["name"] for p in self.library.playlists() if p["id"] == value), "")
         else:
-            tracks, title = self.library.view(name), VIEW_NAMES[name]
+            tracks, title = self.library.view(name), tr(VIEW_NAMES[name])
         self.heading.setText(title)
         self.model.set_tracks(tracks)
         self._show_list(self.table, bool(tracks))
@@ -767,11 +789,11 @@ class MainWindow(QMainWindow):
             return
         has_folders = bool(self.library.folders())
         texts = {
-            "favorites": "Marca pistas con ♥ y aparecerán aquí.",
-            "most_played": "Aquí verás lo que más escuchas.",
-            "playlist": "Lista vacía. Añade pistas con el botón derecho.",
+            "favorites": tr("Marca pistas con ♥ y aparecerán aquí."),
+            "most_played": tr("Aquí verás lo que más escuchas."),
+            "playlist": tr("Lista vacía. Añade pistas con el botón derecho."),
         }
-        default = "No hay nada por aquí todavía." if has_folders else "Añade tu carpeta de música o de vídeos."
+        default = tr("No hay nada por aquí todavía.") if has_folders else tr("Añade tu carpeta de música o de vídeos.")
         self.empty_label.setText(texts.get(self.view[0], default))
         self.empty_button.setVisible(self.view[0] not in texts)
         self.lists.setCurrentIndex(2)
@@ -794,10 +816,10 @@ class MainWindow(QMainWindow):
         self._pending_covers = []
         rows = self.library.groups(field)
         for row in rows:
-            name = row["name"] or UNKNOWN
+            name = row["name"] or tr(UNKNOWN)
             if query not in fold(f"{name} {row['artist'] if albums else ''}"):
                 continue
-            text = f"{name}\n{row['artist'] or UNKNOWN}" if albums else f"{name}   ({row['count']})"
+            text = f"{name}\n{row['artist'] or tr(UNKNOWN)}" if albums else f"{name}   ({row['count']})"
             item = QListWidgetItem(text, self.groups)
             item.setData(ROLE, row["name"])
             item.setToolTip(name)
@@ -855,7 +877,7 @@ class MainWindow(QMainWindow):
     def _expand_visual(self, expanded: bool) -> None:
         """Deja la visualización sola, sin la carátula, o vuelve a mostrar las dos."""
         self.cover.setVisible(not expanded)
-        tip = "Mostrar la carátula" if expanded else "Ampliar la visualización"
+        tip = tr("Mostrar la carátula") if expanded else tr("Ampliar la visualización")
         self.visual_expand.setToolTip(tip)
         self.visual_expand.setAccessibleName(tip)
 
@@ -894,23 +916,23 @@ class MainWindow(QMainWindow):
         if not tracks:
             return
         menu = QMenu(self)
-        menu.addAction("Reproducir", lambda: self.player.play_tracks(tracks))
-        menu.addAction("Reproducir a continuación", lambda: self.player.enqueue(tracks, True))
-        menu.addAction("Añadir a la cola", lambda: self.player.enqueue(tracks))
+        menu.addAction(tr("Reproducir"), lambda: self.player.play_tracks(tracks))
+        menu.addAction(tr("Reproducir a continuación"), lambda: self.player.enqueue(tracks, True))
+        menu.addAction(tr("Añadir a la cola"), lambda: self.player.enqueue(tracks))
         self._playlist_submenu(menu, tracks)
         menu.addSeparator()
-        text = "Quitar de favoritos" if all(t["favorite"] for t in tracks) else "Añadir a favoritos"
+        text = tr("Quitar de favoritos") if all(t["favorite"] for t in tracks) else tr("Añadir a favoritos")
         menu.addAction(text, lambda: self.set_favorite(tracks))
-        menu.addAction("Editar información…", lambda: self.edit_tags(tracks))
+        menu.addAction(tr("Editar información…"), lambda: self.edit_tags(tracks))
         if self.view[0] == "playlist":
             menu.addSeparator()
-            menu.addAction("Quitar de la lista", lambda: self._remove_from_playlist(tracks))
+            menu.addAction(tr("Quitar de la lista"), lambda: self._remove_from_playlist(tracks))
         menu.exec(self.table.viewport().mapToGlobal(position))
 
     def _playlist_submenu(self, menu: QMenu, tracks: list[dict]) -> None:
         paths = [track["path"] for track in tracks]
-        submenu = menu.addMenu("Añadir a una lista")
-        submenu.addAction("Nueva lista…", lambda: self.new_playlist(paths))
+        submenu = menu.addMenu(tr("Añadir a una lista"))
+        submenu.addAction(tr("Nueva lista…"), lambda: self.new_playlist(paths))
         submenu.addSeparator()
         for playlist in self.library.playlists():
             submenu.addAction(
@@ -925,7 +947,7 @@ class MainWindow(QMainWindow):
         try:
             dialog = TagDialog(paths, self)
         except Exception as error:  # archivo borrado, dañado o sin etiquetas
-            QMessageBox.warning(self, "No se puede editar", str(error))
+            QMessageBox.warning(self, tr("No se puede editar"), str(error))
             return
         dialog.exec()
         for path in dialog.saved:
@@ -941,7 +963,7 @@ class MainWindow(QMainWindow):
     # Listas
 
     def new_playlist(self, paths: list[str] | None = None) -> None:
-        name, accepted = QInputDialog.getText(self, "Nueva lista", "Nombre:")
+        name, accepted = QInputDialog.getText(self, tr("Nueva lista"), tr("Nombre:"))
         if accepted and name.strip():
             playlist = self.library.create_playlist(name.strip())
             self.library.set_playlist(playlist, paths or [])
@@ -963,7 +985,9 @@ class MainWindow(QMainWindow):
             self.new_playlist([track["path"] for track in self.player.queue.items])
 
     def import_playlist(self) -> None:
-        filename, _ = QFileDialog.getOpenFileName(self, "Importar lista", "", "Listas M3U (*.m3u *.m3u8)")
+        filename, _ = QFileDialog.getOpenFileName(
+            self, tr("Importar lista"), "", tr("Listas M3U ({patterns})").format(patterns="*.m3u *.m3u8")
+        )
         if filename:
             playlist = self.library.create_playlist(Path(filename).stem)
             self.library.set_playlist(playlist, read_m3u(filename))
@@ -975,33 +999,35 @@ class MainWindow(QMainWindow):
         menu = QMenu(self)
         if key and key[0] == "playlist":
             playlist, name = key[1], item.text(0)
-            menu.addAction("Reproducir", lambda: self.player.play_tracks(self.library.playlist_tracks(playlist)))
-            menu.addAction("Cambiar nombre…", lambda: self._rename_playlist(playlist, name))
-            menu.addAction("Exportar a M3U…", lambda: self._export_playlist(playlist, name))
-            menu.addAction("Eliminar lista", lambda: self._delete_playlist(playlist, name))
+            menu.addAction(tr("Reproducir"), lambda: self.player.play_tracks(self.library.playlist_tracks(playlist)))
+            menu.addAction(tr("Cambiar nombre…"), lambda: self._rename_playlist(playlist, name))
+            menu.addAction(tr("Exportar a M3U…"), lambda: self._export_playlist(playlist, name))
+            menu.addAction(tr("Eliminar lista"), lambda: self._delete_playlist(playlist, name))
         else:
-            menu.addAction("Nueva lista…", lambda: self.new_playlist())
+            menu.addAction(tr("Nueva lista…"), lambda: self.new_playlist())
         menu.exec(self.sidebar.viewport().mapToGlobal(position))
 
     def _rename_playlist(self, playlist: int, name: str) -> None:
-        new, accepted = QInputDialog.getText(self, "Cambiar nombre", "Nombre:", text=name)
+        new, accepted = QInputDialog.getText(self, tr("Cambiar nombre"), tr("Nombre:"), text=name)
         if accepted and new.strip():
             if not self.library.rename_playlist(playlist, new.strip()):
-                QMessageBox.warning(self, "Nombre repetido", "Ya existe una lista con ese nombre.")
+                QMessageBox.warning(self, tr("Nombre repetido"), tr("Ya existe una lista con ese nombre."))
             self._fill_sidebar()
             self.refresh_view()
 
     def _export_playlist(self, playlist: int, name: str) -> None:
-        filename, _ = QFileDialog.getSaveFileName(self, "Exportar lista", f"{name}.m3u8", "Listas M3U (*.m3u8)")
+        filename, _ = QFileDialog.getSaveFileName(
+            self, tr("Exportar lista"), f"{name}.m3u8", tr("Listas M3U ({patterns})").format(patterns="*.m3u8")
+        )
         if filename:
             try:
                 write_m3u(filename, self.library.playlist_tracks(playlist))
             except OSError as error:
-                QMessageBox.warning(self, "No se pudo exportar", str(error))
+                QMessageBox.warning(self, tr("No se pudo exportar"), str(error))
 
     def _delete_playlist(self, playlist: int, name: str) -> None:
-        question = f"¿Eliminar la lista «{name}»? Los archivos no se borran."
-        if QMessageBox.question(self, "Eliminar lista", question) == QMessageBox.StandardButton.Yes:
+        question = tr("¿Eliminar la lista «{name}»? Los archivos no se borran.").format(name=name)
+        if QMessageBox.question(self, tr("Eliminar lista"), question) == QMessageBox.StandardButton.Yes:
             self.library.delete_playlist(playlist)
             if self.view == ("playlist", playlist):
                 self.show_view("songs")
@@ -1015,7 +1041,7 @@ class MainWindow(QMainWindow):
         for track in items:
             name = f"{track['artist']} – {track['title']}" if track["artist"] else track["title"]
             self.queue_list.addItem(name)
-        self.queue_label.setText(f"Cola ({len(items)})")
+        self.queue_label.setText(tr("Cola ({count})").format(count=len(items)))
         self._mark_queue()
 
     def _mark_queue(self) -> None:
@@ -1037,12 +1063,12 @@ class MainWindow(QMainWindow):
         menu = QMenu(self)
         if rows:
             tracks = [self.player.queue.items[row] for row in rows]
-            menu.addAction("Reproducir", lambda: self.player.jump(rows[0]))
-            menu.addAction("Quitar de la cola", lambda: self.player.remove(rows))
+            menu.addAction(tr("Reproducir"), lambda: self.player.jump(rows[0]))
+            menu.addAction(tr("Quitar de la cola"), lambda: self.player.remove(rows))
             self._playlist_submenu(menu, tracks)
             menu.addSeparator()
-        menu.addAction("Guardar como lista…", self.save_queue)
-        menu.addAction("Vaciar la cola", self.player.clear)
+        menu.addAction(tr("Guardar como lista…"), self.save_queue)
+        menu.addAction(tr("Vaciar la cola"), self.player.clear)
         menu.exec(self.queue_list.viewport().mapToGlobal(position))
 
     # Abrir archivos
@@ -1050,21 +1076,26 @@ class MainWindow(QMainWindow):
     def open_files(self) -> None:
         patterns = " ".join(f"*{ext}" for ext in sorted(MEDIA_EXTS | PLAYLIST_EXTS))
         files, _ = QFileDialog.getOpenFileNames(
-            self, "Abrir archivos", "", f"Multimedia ({patterns});;Todos los archivos (*)"
+            self,
+            tr("Abrir archivos"),
+            "",
+            tr("Multimedia ({patterns});;Todos los archivos (*)").format(patterns=patterns),
         )
         self.open_paths(files)
 
     def open_folder(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Abrir carpeta")
+        folder = QFileDialog.getExistingDirectory(self, tr("Abrir carpeta"))
         if folder:
             self.open_paths([folder])
 
     def open_url(self) -> None:
-        url, accepted = QInputDialog.getText(self, "Abrir URL", "Dirección (radio, vídeo o archivo):")
+        url, accepted = QInputDialog.getText(self, tr("Abrir URL"), tr("Dirección (radio, vídeo o archivo):"))
         if accepted and is_url(url.strip()):
             self.open_paths([url.strip()])
         elif accepted and url.strip():
-            QMessageBox.warning(self, "Dirección no válida", "Escribe la dirección completa, con http:// o https://")
+            QMessageBox.warning(
+                self, tr("Dirección no válida"), tr("Escribe la dirección completa, con http:// o https://")
+            )
 
     def open_paths(self, arguments: list[str], enqueue: bool = False) -> None:
         paths = []
@@ -1100,7 +1131,7 @@ class MainWindow(QMainWindow):
     # Biblioteca
 
     def add_library_folder(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Añadir carpeta a la biblioteca")
+        folder = QFileDialog.getExistingDirectory(self, tr("Añadir carpeta a la biblioteca"))
         if folder:
             self.library.add_folder(folder)
             self.start_scan()
@@ -1117,10 +1148,14 @@ class MainWindow(QMainWindow):
             return
         self._scan = ScanThread(self.library.filename, self)
         self._scan.progress.connect(
-            lambda done, total: self.statusBar().showMessage(f"Analizando la biblioteca: {done} de {total}")
+            lambda done, total: self.statusBar().showMessage(
+                tr("Analizando la biblioteca: {done} de {total}").format(done=done, total=total)
+            )
         )
         self._scan.done.connect(
-            lambda changes: self.statusBar().showMessage(f"Biblioteca al día ({changes} cambios)", 4000)
+            lambda changes: self.statusBar().showMessage(
+                tr("Biblioteca al día ({changes} cambios)").format(changes=changes), 4000
+            )
         )
         self._scan.finished.connect(self._on_scan_finished)
         self._scan.start()
@@ -1191,7 +1226,7 @@ class MainWindow(QMainWindow):
     def _on_state(self) -> None:
         playing = self.player.playing
         self.play_button.setIcon(icon("pause" if playing else "play"))
-        self.play_button.setToolTip("Pausa" if playing else "Reproducir")
+        self.play_button.setToolTip(tr("Pausa") if playing else tr("Reproducir"))
         if not self.player.active:
             self.seek.setValue(0)
             self.elapsed.setText("0:00")
@@ -1201,20 +1236,28 @@ class MainWindow(QMainWindow):
     def _mark_sound(self) -> None:
         """Ilumina los botones de sonido según los ajustes y la pista que suena."""
         on = self._eq["on"] and (any(self._eq["gains"]) or bool(self._eq["preamp"]))
-        mark_button(self.equalizer_button, "set" if on else "", "Ecualizador (Ctrl+E)" + (": activado" if on else ""))
-        name = next(text for text, mode in SURROUND_NAMES.items() if mode == self._surround)
-        mark_button(self.surround_button, "set" if self._surround else "", f"Sonido envolvente: {name.lower()}")
+        mark_button(
+            self.equalizer_button,
+            "set" if on else "",
+            tr("Ecualizador (Ctrl+E): activado") if on else tr("Ecualizador (Ctrl+E)"),
+        )
+        name = tr(next(text for text, mode in SURROUND_NAMES.items() if mode == self._surround))
+        mark_button(
+            self.surround_button,
+            "set" if self._surround else "",
+            tr("Sonido envolvente: {name}").format(name=name.lower()),
+        )
         active = self.player.active
         playing = self.engine.codec_family if active else ""
         for family, button in self.codec_buttons.items():
             title, mode = CODEC_FAMILY_NAMES[family], self._passthrough[family]
             if family == playing:
-                note = f"Suena: {self.engine.sound_format()}"
+                note = tr("Suena: {sound}").format(sound=self.engine.sound_format())
             else:
-                note = f"La pista que suena no es {title}" if active else "No suena nada"
+                note = tr("La pista que suena no es {title}").format(title=title) if active else tr("No suena nada")
             self._codec_notes[family].setText(note)
             state = "playing" if family == playing else "set" if mode else ""
-            mark_button(button, state, f"{title}: {PASSTHROUGH_NAMES[mode].lower()}\n{note}")
+            mark_button(button, state, f"{title}: {tr(PASSTHROUGH_NAMES[mode]).lower()}\n{note}")
 
     def _show_sound_format(self) -> None:
         self._mark_sound()
@@ -1275,8 +1318,8 @@ class MainWindow(QMainWindow):
                 REPEAT_ONE: icon("one", True),
             }[mode]
         )
-        names = {REPEAT_OFF: "no", REPEAT_ALL: "toda la cola", REPEAT_ONE: "esta pista"}
-        self.repeat_button.setToolTip(f"Repetir: {names[mode]}")
+        names = {REPEAT_OFF: tr("no"), REPEAT_ALL: tr("toda la cola"), REPEAT_ONE: tr("esta pista")}
+        self.repeat_button.setToolTip(tr("Repetir: {mode}").format(mode=names[mode]))
 
     def set_visualization(self, name: str) -> None:
         if name:
@@ -1306,9 +1349,11 @@ class MainWindow(QMainWindow):
             self.visualization_actions[name].setChecked(True)
         self.visualization_button.setIcon(icon("visualization", bool(name)))
         self.visualization_button.setToolTip(
-            f"Quitar la visualización ({name.lower()})" if name else "Mostrar la visualización"
+            tr("Quitar la visualización ({name})").format(name=tr(name).lower())
+            if name
+            else tr("Mostrar la visualización")
         )
-        self.visual_name.setText(name)
+        self.visual_name.setText(tr(name) if name else "")
 
     def set_theme(self, name: str) -> None:
         self._theme = name
@@ -1334,6 +1379,11 @@ class MainWindow(QMainWindow):
         self._on_state()
         self._mark_queue()
         self.cover.update()
+
+    def set_language(self, code: str) -> None:
+        """Se guarda ya y se ve al volver a abrir Plaython; vacío, el del sistema."""
+        self.settings.setValue("language", code)
+        self.statusBar().showMessage(tr("El idioma cambia al volver a abrir Plaython"), 8000)
 
     def set_online_covers(self, on: bool) -> None:
         self.online_covers = on
@@ -1386,7 +1436,10 @@ class MainWindow(QMainWindow):
         if mode:
             name = CODEC_FAMILY_NAMES[family]
             self.statusBar().showMessage(
-                f"Con {name} directo, el volumen, el ecualizador y el envolvente se ajustan en el receptor", 8000
+                tr("Con {name} directo, el volumen, el ecualizador y el envolvente se ajustan en el receptor").format(
+                    name=name
+                ),
+                8000,
             )
 
     def cycle_ab_loop(self) -> None:
@@ -1404,11 +1457,11 @@ class MainWindow(QMainWindow):
     def show_details(self) -> None:
         if self.player.active:
             rows = "".join(
-                f"<tr><td><b>{label}</b>&nbsp;&nbsp;</td><td>{html.escape(value)}</td></tr>"
+                f"<tr><td><b>{tr(label)}</b>&nbsp;&nbsp;</td><td>{html.escape(value)}</td></tr>"
                 for label, value in self.engine.details().items()
             )
             path = html.escape(self.player.current["path"])
-            QMessageBox.information(self, "Información del archivo", f"{path}<br><br><table>{rows}</table>")
+            QMessageBox.information(self, tr("Información del archivo"), f"{path}<br><br><table>{rows}</table>")
 
     def show_adjust(self) -> None:
         if not self._adjust:
@@ -1443,28 +1496,30 @@ class MainWindow(QMainWindow):
             action.setChecked(bool(stream.get("selected")))
             action.triggered.connect(lambda _=False, key=stream["id"]: self.engine.select_stream(kind, key))
         if kind == "sub":
-            action = menu.addAction("Sin subtítulos", lambda: self.engine.select_stream("sub", None))
+            action = menu.addAction(tr("Sin subtítulos"), lambda: self.engine.select_stream("sub", None))
             action.setCheckable(True)
             action.setChecked(not any(stream.get("selected") for stream in streams))
             menu.addSeparator()
-            menu.addAction("Cargar archivo…", self.load_subtitle).setEnabled(self.player.active)
+            menu.addAction(tr("Cargar archivo…"), self.load_subtitle).setEnabled(self.player.active)
         elif not streams:
-            menu.addAction("Ninguna").setEnabled(False)
+            menu.addAction(tr("Ninguna")).setEnabled(False)
 
     def _fill_chapters(self) -> None:
         self.chapter_menu.clear()
         chapters = self.engine.chapters()
         for index, chapter in enumerate(chapters):
-            title = chapter.get("title") or f"Capítulo {index + 1}"
+            title = chapter.get("title") or tr("Capítulo {number}").format(number=index + 1)
             self.chapter_menu.addAction(
                 f"{format_time(chapter['time'])}  {title}", lambda key=index: self.engine.set_chapter(key)
             )
         if not chapters:
-            self.chapter_menu.addAction("Ninguno").setEnabled(False)
+            self.chapter_menu.addAction(tr("Ninguno")).setEnabled(False)
 
     def load_subtitle(self) -> None:
         patterns = " ".join(f"*{ext}" for ext in sorted(SUBTITLE_EXTS))
-        filename, _ = QFileDialog.getOpenFileName(self, "Cargar subtítulos", "", f"Subtítulos ({patterns})")
+        filename, _ = QFileDialog.getOpenFileName(
+            self, tr("Cargar subtítulos"), "", tr("Subtítulos ({patterns})").format(patterns=patterns)
+        )
         if filename:
             self.engine.add_subtitle(filename)
 
@@ -1474,9 +1529,9 @@ class MainWindow(QMainWindow):
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             self.engine.screenshot(str(path))
-            self.statusBar().showMessage(f"Captura guardada en {path}", 6000)
+            self.statusBar().showMessage(tr("Captura guardada en {path}").format(path=path), 6000)
         except Exception:  # mpv lanza SystemError si no hay imagen que capturar
-            self.statusBar().showMessage("No hay ninguna imagen que capturar", 4000)
+            self.statusBar().showMessage(tr("No hay ninguna imagen que capturar"), 4000)
 
     # Modos de ventana
 
@@ -1593,15 +1648,21 @@ class MainWindow(QMainWindow):
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Icon.Question)
         box.setWindowTitle("Plaython")
-        box.setText(f"¿Actualizar Plaython {old} a {__version__}?" if old else "¿Instalar Plaython como aplicación?")
-        box.setInformativeText(
-            "Se cambia la copia instalada por esta."
+        box.setText(
+            tr("¿Actualizar Plaython {old} a {version}?").format(old=old, version=__version__)
             if old
-            else "Aparecerá en el menú y en «Abrir con…» de tus canciones y vídeos. No pide contraseña y se quita"
-            " en el menú Ayuda."
+            else tr("¿Instalar Plaython como aplicación?")
         )
-        yes = box.addButton("Actualizar" if old else "Instalar", QMessageBox.ButtonRole.AcceptRole)
-        box.addButton("Ahora no", QMessageBox.ButtonRole.RejectRole)
+        box.setInformativeText(
+            tr("Se cambia la copia instalada por esta.")
+            if old
+            else tr(
+                "Aparecerá en el menú y en «Abrir con…» de tus canciones y vídeos. No pide contraseña y se quita"
+                " en el menú Ayuda."
+            )
+        )
+        yes = box.addButton(tr("Actualizar") if old else tr("Instalar"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(tr("Ahora no"), QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(yes)
         box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         yes.clicked.connect(self.install_app)
@@ -1613,24 +1674,24 @@ class MainWindow(QMainWindow):
             integration.install()
         except OSError as error:
             QApplication.restoreOverrideCursor()
-            QMessageBox.warning(self, "No se pudo instalar", str(error))
+            QMessageBox.warning(self, tr("No se pudo instalar"), str(error))
             return
         QApplication.restoreOverrideCursor()
-        self.statusBar().showMessage("Plaython está instalado: búscalo en el menú o en «Abrir con…»", 8000)
+        self.statusBar().showMessage(tr("Plaython está instalado: búscalo en el menú o en «Abrir con…»"), 8000)
 
     def uninstall_app(self) -> None:
         if not integration.installed():
-            self.statusBar().showMessage("Plaython no está instalado en el sistema", 6000)
+            self.statusBar().showMessage(tr("Plaython no está instalado en el sistema"), 6000)
             return
-        question = "¿Quitar Plaython del sistema? La biblioteca y los ajustes se conservan."
-        if QMessageBox.question(self, "Quitar del sistema", question) != QMessageBox.StandardButton.Yes:
+        question = tr("¿Quitar Plaython del sistema? La biblioteca y los ajustes se conservan.")
+        if QMessageBox.question(self, tr("Quitar del sistema"), question) != QMessageBox.StandardButton.Yes:
             return
         try:
             integration.uninstall()
         except OSError as error:
-            QMessageBox.warning(self, "No se pudo quitar", str(error))
+            QMessageBox.warning(self, tr("No se pudo quitar"), str(error))
             return
-        self.statusBar().showMessage("Plaython ya no está instalado en el sistema", 6000)
+        self.statusBar().showMessage(tr("Plaython ya no está instalado en el sistema"), 6000)
 
     def set_update_notices(self, on: bool) -> None:
         self.settings.setValue("update_notices", on)
@@ -1656,15 +1717,15 @@ class MainWindow(QMainWindow):
             self.settings.setValue("update_found", version)
             self._show_update(version)
         if asked and not version:
-            self.statusBar().showMessage("No se pudo comprobar si hay una versión nueva", 6000)
+            self.statusBar().showMessage(tr("No se pudo comprobar si hay una versión nueva"), 6000)
         elif asked and not updates.newer(version):
-            self.statusBar().showMessage(f"Tienes la última versión ({__version__})", 6000)
+            self.statusBar().showMessage(tr("Tienes la última versión ({version})").format(version=__version__), 6000)
 
     def _show_update(self, version: str) -> None:
         if updates.newer(version):
+            notice = tr("Hay una versión nueva: {version}").format(version=html.escape(version))
             self.version_label.setText(
-                f'Plaython {__version__}<br><a style="color:{theme["accent"]}" href="{updates.DOWNLOADS}">'
-                f"Hay una versión nueva: {html.escape(version)}</a>"
+                f'Plaython {__version__}<br><a style="color:{theme["accent"]}" href="{updates.DOWNLOADS}">{notice}</a>'
             )
 
     def _show_memory(self) -> None:
@@ -1674,30 +1735,37 @@ class MainWindow(QMainWindow):
     def privacy(self) -> None:
         own_updates = updates.channel() != "apt"  # con apt no pregunta nada: avisa el propio sistema
         box = QMessageBox(self)
-        box.setWindowTitle("Privacidad")
+        box.setWindowTitle(tr("Privacidad"))
         box.setTextFormat(Qt.TextFormat.RichText)
-        box.setText(PRIVACY.format(updates=PRIVACY_UPDATES if own_updates else ""))
+        box.setText(tr(PRIVACY).format(updates=tr(PRIVACY_UPDATES) if own_updates else ""))
         box.exec()
 
     def about(self) -> None:
         def link(url: str, text: str) -> str:
             return f'<a style="color:{theme["accent"]}" href="{url}">{text}</a>'
 
-        QMessageBox.about(
-            self,
-            "Acerca de Plaython",
-            f"<b>Plaython {__version__}</b><br>Reproductor de música y vídeo de código abierto."
-            f"<br><br>Hecho por <b>Oldtheone</b> · {link(AUTHOR, 'sus otros programas')}"
-            f"<br>Web: {link(WEB, 'george0884.github.io/Plaython')}"
-            f"<br>Código: {link(CODE, 'github.com/george0884/Plaython')}"
-            "<br><br>© 2026 Oldtheone"
-            "<br>Software libre con licencia GPL-3.0, sin ninguna garantía."
-            "<br><br>Funciona gracias a mpv, FFmpeg, Qt, PySide6, python-mpv y mutagen."
-            "<br>Carátulas de internet: MusicBrainz y Cover Art Archive."
-            f"<br>{link(CREDITS, 'Créditos y licencias')}"
-            "<br><br><small>Dolby, DTS y los demás nombres son marcas de sus propietarios, "
-            "sin relación con este proyecto.</small>",
+        lines = (
+            f"<b>Plaython {__version__}</b>",
+            tr("Reproductor de música y vídeo de código abierto."),
+            "",
+            tr("Hecho por {author}").format(author="<b>Oldtheone</b>")
+            + " · "
+            + link(AUTHOR, tr("sus otros programas")),
+            tr("Web: {link}").format(link=link(WEB, "george0884.github.io/Plaython")),
+            tr("Código: {link}").format(link=link(CODE, "github.com/george0884/Plaython")),
+            "",
+            "© 2026 Oldtheone",
+            tr("Software libre con licencia GPL-3.0, sin ninguna garantía."),
+            "",
+            tr("Funciona gracias a {projects}.").format(projects="mpv, FFmpeg, Qt, PySide6, python-mpv, mutagen"),
+            tr("Carátulas de internet: {projects}.").format(projects="MusicBrainz, Cover Art Archive"),
+            link(CREDITS, tr("Créditos y licencias")),
+            "",
+            "<small>"
+            + tr("Dolby, DTS y los demás nombres son marcas de sus propietarios, sin relación con este proyecto.")
+            + "</small>",
         )
+        QMessageBox.about(self, tr("Acerca de Plaython"), "<br>".join(lines))
 
     # Sesión
 

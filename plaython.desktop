@@ -1,12 +1,15 @@
 [Desktop Entry]
 Type=Application
 Name=Plaython
-GenericName=Reproductor multimedia
-Comment=Reproduce música y vídeo
+GenericName=Media Player
+GenericName[es]=Reproductor multimedia
+Comment=Play music and video
+Comment[es]=Reproduce música y vídeo
 Exec=plaython %U
 Icon=plaython
 Terminal=false
 Categories=AudioVideo;Audio;Video;Player;
-Keywords=música;vídeo;reproductor;mp3;
+Keywords=music;video;player;mp3;
+Keywords[es]=música;vídeo;reproductor;mp3;
 StartupWMClass=plaython
 MimeType=audio/mpeg;audio/mp3;audio/x-mp3;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/x-flac+ogg;audio/x-speex+ogg;audio/x-opus+ogg;audio/opus;audio/mp4;audio/m4a;audio/x-m4a;audio/x-m4b;audio/aac;audio/x-aac;audio/vnd.wave;audio/wav;audio/x-wav;audio/x-ms-wma;audio/x-aiff;audio/aiff;audio/x-ape;audio/x-wavpack;audio/x-musepack;audio/x-matroska;audio/webm;audio/midi;audio/x-midi;audio/ac3;audio/eac3;audio/vnd.dts;audio/x-dts;audio/x-mpegurl;audio/mpegurl;application/vnd.apple.mpegurl;video/mp4;video/x-m4v;video/x-matroska;video/webm;video/vnd.avi;video/x-msvideo;video/quicktime;video/mpeg;video/mp2t;video/x-ms-wmv;video/x-ms-asf;application/vnd.ms-asf;video/x-flv;video/ogg;video/x-theora+ogg;video/3gpp;application/vnd.rn-realmedia;application/vnd.rn-realmedia-vbr;

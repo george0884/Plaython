@@ -12,8 +12,9 @@ SHARE = $(DESTDIR)$(PREFIX)/share
 all:
 
 install:
-	install -d $(LIB)/plaython $(DESTDIR)$(PREFIX)/bin
+	install -d $(LIB)/plaython/idiomas $(DESTDIR)$(PREFIX)/bin
 	install -m 644 plaython/*.py plaython/plaython.svg $(LIB)/plaython/
+	install -m 644 plaython/idiomas/*.po $(LIB)/plaython/idiomas/
 	echo $(CANAL) > $(LIB)/plaython/canal
 	if [ -n "$(VENDOR)" ]; then cp -r "$(VENDOR)" $(LIB)/vendor; fi
 	sed 's|@LIB@|$(PREFIX)/lib/plaython|g' empaquetado/plaython > $(DESTDIR)$(PREFIX)/bin/plaython

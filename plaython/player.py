@@ -3,6 +3,7 @@
 from PySide6.QtCore import QObject, Signal
 
 from .engine import Engine
+from .i18n import tr
 from .library import Library
 from .media import is_url
 from .playqueue import REPEAT_ONE, PlayQueue
@@ -236,7 +237,7 @@ class Player(QObject):
         if not self.active:
             return
         self._failures += 1
-        self.message.emit(f"No se pudo reproducir: {self.current['title']}")
+        self.message.emit(tr("No se pudo reproducir: {title}").format(title=self.current["title"]))
         # Con toda la cola rota se para en vez de dar vueltas sin fin.
         if self._failures < len(self.queue.items) and self.queue.next():
             self._load(paused=self.engine.paused)

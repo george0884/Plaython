@@ -9,6 +9,7 @@
 [![Versión](https://img.shields.io/github/v/release/george0884/Plaython?label=versi%C3%B3n&color=3fa3ff)](https://github.com/george0884/Plaython/releases/latest)
 [![Licencia GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-3fa3ff)](LICENSE)
 
+[English](README.en.md) ·
 [Web con demostración](https://george0884.github.io/Plaython/) ·
 [Instalar](#instalación) ·
 [Descargas](https://github.com/george0884/Plaython/releases/latest) ·
@@ -106,6 +107,9 @@ ajustes de imagen, avance por fotogramas y capturas.
 Cinco visualizaciones, modo compacto y pantalla completa. Velocidad de 0,5× a 2×, repetición de un tramo A-B, apagado
 automático y teclas multimedia. Al abrirlo, sigues donde lo dejaste.
 
+**En tu idioma.** Español e inglés, en **Ver → Idioma**. Para sumar otro no hace falta programar:
+[cómo se traduce](TRANSLATING.md) (en inglés).
+
 | Atardecer | Sepia |
 | --- | --- |
 | ![Tema Atardecer](docs/atardecer.webp) | ![Tema Sepia](docs/sepia.webp) |
@@ -200,6 +204,9 @@ python3 -m venv .venv
 .venv/bin/ruff check .
 xvfb-run -a .venv/bin/pytest
 ```
+
+Los textos del programa van dentro de `tr("…")`. Si cambias alguno, `bash idiomas.sh` (paquete `gettext`) pone al día las
+traducciones, y una prueba avisa de lo que falte en inglés.
 
 Cómo se arman y publican los paquetes: [empaquetado/LEEME.md](empaquetado/LEEME.md).
 
