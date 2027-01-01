@@ -2,6 +2,25 @@
 
 Las versiones de **Plaython**. Los números siguen [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.12.0] — 2027-01-01
+
+- **Letras de canciones** junto a la carátula. Si están sincronizadas siguen la música, y al tocar una línea salta ahí.
+  Lee las que trae el archivo o un `.lrc` al lado. Buscarlas en internet viene apagado: **Ver → Buscar letras en
+  internet**.
+- **Privado:** guarda vídeos y canciones cifrados y con contraseña. No aparecen en la biblioteca, el historial ni el
+  panel del escritorio. Si olvidas la contraseña, no se pueden recuperar.
+- **Sesión privada:** lo que veas o escuches no queda anotado. En **Archivo → Privado**.
+- **Bloqueo para niños** con PIN: el vídeo sigue y Plaython no atiende el teclado ni el ratón. **Vídeo → Bloqueo para
+  niños** o `Ctrl+Mayús+L`.
+- **Enviar a la tele**, por DLNA o Chromecast, y manejarla desde aquí. Al terminar, sigue en el equipo por donde iba.
+- **DVD y Blu-ray**, del disco, una carpeta o una imagen `.iso`. Con mpv 0.42 o posterior se ve el menú del disco; con
+  uno anterior, la lista de sus títulos.
+- **Volumen parejo entre canciones**, por canción o por disco. Usa el dato del archivo y, si no lo trae, lo mide.
+- **Salida de sonido:** elige parlantes, auriculares o HDMI. Si la desconectas usa la del sistema, y vuelve al conectarla.
+- **Aspecto de los subtítulos:** letra, tamaño, color, borde y fondo. Y **Subtítulos → Buscar en internet**, con una
+  clave gratuita de OpenSubtitles.
+- **Carpetas** en la biblioteca, tal como están en el disco.
+
 ## [0.11.0] — 2027-01-01
 
 - Cada vídeo sigue donde lo dejaste, aunque hayas visto otros o cerrado el programa. **Anterior** vuelve al principio, y

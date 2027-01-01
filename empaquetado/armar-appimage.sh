@@ -24,6 +24,8 @@ chmod +x "$trabajo/appimagetool"
 
 python3 -m venv "$trabajo/venv"
 "$trabajo/venv/bin/pip" install --quiet --disable-pip-version-check pyinstaller==6.22.3
+"$trabajo/venv/bin/pip" install --quiet --disable-pip-version-check --only-binary=:all: \
+    --require-hashes -r empaquetado/dependencias-appimage.txt
 bash empaquetado/bajar-dependencias.sh "$trabajo/vendor"
 mkdir "$trabajo/src"
 cp -r plaython "$trabajo/src/"
@@ -39,7 +41,7 @@ if ! PYTHONPATH="$trabajo/src:$trabajo/vendor" venv/bin/pyinstaller --noconfirm 
     --add-binary "$trabajo/libmpv.so.2:." \
     --add-data "$trabajo/src/plaython/plaython.svg:plaython" --add-data "$trabajo/src/plaython/canal:plaython" \
     --add-data "$trabajo/src/plaython/idiomas/*.po:plaython/idiomas" --add-data "$raiz/plaython.desktop:plaython" \
-    --hidden-import PySide6.QtOpenGL --exclude-module tkinter \
+    --collect-submodules cryptography.hazmat.bindings --hidden-import _cffi_backend --hidden-import PySide6.QtOpenGL --exclude-module tkinter \
     "$raiz/empaquetado/appimage.py" > armado.log 2>&1; then
     tail -n 30 armado.log
     exit 1

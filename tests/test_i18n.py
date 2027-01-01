@@ -12,12 +12,12 @@ from plaython import equalizer, i18n
 from plaython.engine import VISUALIZATIONS, quality_text
 from plaython.eqwindow import EqualizerDialog
 from plaython.widgets import ACCENTS, THEMES
-from tests.test_app import app, make_window  # noqa: F401
 
 CODE = Path(i18n.__file__).parent
 LANGUAGES = sorted(path.stem for path in i18n.FOLDER.glob("*.po"))
 # Lo que parece un texto en español y no se muestra, o es un nombre propio
-NOT_SHOWN = {"Español", "Osciloscopio", "respuesta sin versión"}
+NOT_SHOWN = {"Español", "Osciloscopio", "respuesta sin versión", "Plaython v"}
+NOT_SHOWN |= {"cortó", "no empezó", "cerró", "dañado", "la copia no coincide"}  # motivos internos: no salen en pantalla
 
 
 @pytest.fixture(autouse=True)

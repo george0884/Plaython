@@ -99,7 +99,7 @@
     queue: [...Sonido.tracks], shuffle: false, repeat: "off", random: -1,
     visual: "", lastVisual: "Barras", bigVisual: false, theme: "", accent: "", surround: "No",
     dolby: "Decodificar en Plaython", dts: "Decodificar en Plaython",
-    remaining: "", resume: true, mode: "normal", showQueue: true, online: true, loop: null, sleep: "No", sleepTimer: 0,
+    remaining: "", resume: true, mode: "normal", showQueue: true, online: true, lyrics: true, onlineLyrics: false, private: false, leveling: "No", loop: null, sleep: "No", sleepTimer: 0,
     audioTrack: 0, subtitle: 0, aspect: "Automática", turn: "Normal", deinterlace: false, adjust: {}, presets: {}, folders: [own("~/Música", "~/Music"), own("~/Vídeos", "~/Videos")],
   };
   const now = () => Sonido.state();
@@ -259,7 +259,7 @@
 
   // ---------- Vistas ----------
 
-  const VIEWS = [["songs", T("Canciones")], ["artist", T("Artistas")], ["album", T("Álbumes")], ["genre", T("Géneros")], ["videos", T("Vídeos")], ["favorites", T("Favoritos")], ["most_played", T("Más reproducidas")], ["recent", T("Añadidas recientemente")]];
+  const VIEWS = [["songs", T("Canciones")], ["artist", T("Artistas")], ["album", T("Álbumes")], ["genre", T("Géneros")], ["videos", T("Vídeos")], ["favorites", T("Favoritos")], ["most_played", T("Más reproducidas")], ["recent", T("Añadidas recientemente")], ["folders", T("Carpetas")], ["private", T("Privado")]];
   const grouped = (view) => ["artist", "album", "genre"].includes(view);
 
   function drawSide() {
@@ -305,7 +305,7 @@
     let tracks = {
       songs: audio, videos: library.filter((track) => track.kind === "video"), favorites: library.filter((track) => track.favorite),
       most_played: [...library].filter((track) => track.plays).sort((a, b) => b.plays - a.plays), recent: [...library].reverse(),
-      playlist: value?.tracks,
+      playlist: value?.tracks, folders: library.filter((track) => value === null || (track.kind === "video") === (value === 1)),
     }[view] ?? audio.filter((track) => track[view] === value);
     const words = plain(state.query).split(/\s+/).filter(Boolean);
     if (words.length) tracks = tracks.filter((track) => words.every((word) => plain(`${name(track)} ${track.artist} ${track.album} ${track.genre}`).includes(word)));
@@ -320,7 +320,21 @@
   const COLUMNS = [["♥", "favorite"], [T("Título"), "title"], [T("Artista"), "artist"], [T("Álbum"), "album"], [T("Género"), "genre"], [T("Año"), "year"], [T("Duración"), "length"], [T("Veces"), "plays"]];
   function drawView() {
     const [view, value] = state.view;
-    back.hidden = !(grouped(view) && value !== null);
+    back.hidden = !((grouped(view) || view === "folders") && value !== null);
+    if (view === "private") {
+      heading.textContent = T("Privado");
+      count.textContent = "";
+      content.replaceChildren(el("div", { class: "empty" }, el("p", {}, T("Guarda aquí, cifrados y con contraseña, los vídeos y canciones que nadie más deba ver.")),
+        el("button", { type: "button", class: "push", onclick: PROGRAM.vault }, T("Crear la contraseña…"))));
+      return;
+    }
+    if (view === "folders" && value === null && !state.query) {
+      heading.textContent = T("Carpetas");
+      count.textContent = state.folders.length;
+      content.replaceChildren(el("div", { class: "folder-list" }, state.folders.map((folder, i) => el("button", { type: "button", class: "entry", onclick: () => showView("folders", i) },
+        icon("folder"), `${folder.slice(2)}   (${library.filter((track) => (track.kind === "video") === (i === 1)).length})`))));
+      return;
+    }
     if (grouped(view) && value === null) {
       const groups = new Map();
       for (const track of audio) groups.set(track[view], [...(groups.get(track[view]) ?? []), track]);
@@ -332,7 +346,7 @@
       return;
     }
     const tracks = viewTracks();
-    heading.textContent = view === "playlist" ? value.name : value !== null ? Sonido.named(value) : VIEWS.find(([key]) => key === view)[1];
+    heading.textContent = view === "playlist" ? value.name : view === "folders" && value !== null ? state.folders[value].slice(2) : value !== null ? Sonido.named(value) : VIEWS.find(([key]) => key === view)[1];
     count.textContent = tracks.length;
     if (!tracks.length) {
       const text = state.query ? T("No hay nada por aquí todavía.") : view === "favorites" ? T("Marca pistas con ♥ y aparecerán aquí.") : view === "playlist" ? T("Lista vacía. Añade pistas con el botón derecho.") : T("No hay nada por aquí todavía.");
@@ -775,6 +789,18 @@
     if (!text.startsWith("Decodificar")) say(T("Con {name} directo, el volumen, el ecualizador y el envolvente se ajustan en el receptor", { name: codec === "dolby" ? "Dolby" : "DTS" }), 6000);
   };
 
+  // Lo que necesita tus archivos, tu red o tus aparatos: aquí solo se explica
+  const PROGRAM = (() => {
+    const tell = (title, spanish, english) => () => box(title, el("p", {}, own(spanish, english)));
+    return {
+      vault: tell(T("Privado"), "En el programa, creas una contraseña y los archivos que elijas quedan cifrados en tu equipo: solo se ven aquí, con ella. Si la olvidas, no hay forma de recuperarlos.", "In the app, you create a password and the files you choose are encrypted on your computer: they can only be seen here, with it. If you forget it, there is no way to recover them."),
+      cast: tell(T("Enviar a la tele"), "En el programa, aquí aparecen las teles DLNA y los Chromecast de tu red. Eliges uno y lo manejas desde esta ventana.", "In the app, the DLNA TVs and Chromecasts on your network appear here. Choose one and control it from this window."),
+      disc: tell(T("Abrir disco"), "En el programa, aquí abres un DVD o un Blu-ray: el disco, una carpeta o una imagen .iso.", "In the app, this opens a DVD or Blu-ray: the disc, a folder or an .iso image."),
+      subtitles: tell(T("Aspecto de los subtítulos"), "En el programa eliges la letra, el tamaño, los colores y el borde, y lo ves al momento sobre el vídeo.", "In the app you choose the font, size, colors and outline, and see it right away on the video."),
+      kids: tell(T("Bloqueo para niños"), "En el programa eliges un PIN: el vídeo sigue, y el teclado y el ratón no hacen nada en Plaython hasta que lo escribas.", "In the app you choose a PIN: the video keeps playing, and the keyboard and mouse do nothing in Plaython until you enter it."),
+    };
+  })();
+
   // Qué hace cada opción del menú, por su ruta en español
   const RUN = {
     "Archivo/Abrir archivos…": onlyHere, "Archivo/Abrir carpeta…": onlyHere, "Archivo/Importar lista M3U…": onlyHere,
@@ -785,9 +811,12 @@
     "Reproducción/Reproducir / Pausa": toggle, "Reproducción/Detener": stop, "Reproducción/Pausar": () => Sonido.pause(),
     "Reproducción/Anterior": previous, "Reproducción/Siguiente": next, "Reproducción/Retroceder 10 s": () => skip(-10), "Reproducción/Avanzar 10 s": () => skip(10),
     "Reproducción/Subir volumen": () => setVolume(now().level + 5), "Reproducción/Bajar volumen": () => setVolume(now().level - 5), "Reproducción/Silenciar": () => Sonido.setMuted(!now().muted),
-    "Reproducción/Repetir tramo A-B": loopAB,
+    "Reproducción/Repetir tramo A-B": loopAB, "Reproducción/Enviar a la tele…": PROGRAM.cast,
+    "Archivo/Privado/Ver lo privado": () => showView("private"), "Archivo/Privado/Guardar archivos en privado…": PROGRAM.vault,
+    "Archivo/Privado/Cerrar lo privado": () => showView("private"), "Archivo/Privado/Cambiar la contraseña…": PROGRAM.vault,
+    "Vídeo/Aspecto de los subtítulos…": PROGRAM.subtitles, "Vídeo/Menú del disco": PROGRAM.disc, "Vídeo/Bloqueo para niños…": PROGRAM.kids,
     "Sonido/Ecualizador…": () => openEqualizer(),
-    "Vídeo/Imagen, subtítulos y sincronía…": () => openAdjust(), "Vídeo/Fotograma anterior": () => frame(-1), "Vídeo/Fotograma siguiente": () => frame(1),
+    "Vídeo/Imagen y sincronía…": () => openAdjust(), "Vídeo/Fotograma anterior": () => frame(-1), "Vídeo/Fotograma siguiente": () => frame(1),
     "Vídeo/Capturar imagen": () => say(isVideo() ? T("Captura guardada en {path}", { path: own("~/Imágenes/Plaython", "~/Pictures/Plaython") }) : T("No hay ninguna imagen que capturar")),
     "Ver/Biblioteca": () => showView(...state.view), "Ver/Reproducción en curso": () => showNow(), "Ver/Buscar": () => { showView(...state.view); search.focus(); },
     "Ver/Visualización/Siguiente visualización": () => cycleVisual(1), "Ver/Información del archivo": details,
@@ -800,6 +829,9 @@
     "Vídeo/Desentrelazar": [() => state.deinterlace, (on) => { state.deinterlace = on; }],
     "Vídeo/Seguir cada vídeo donde lo dejaste": [() => state.resume, (on) => { state.resume = on; if (!on) for (const track of library) if (track.kind === "video") track.position = 0; }],
     "Ver/Buscar carátulas en internet": [() => state.online, (on) => { state.online = on; }],
+    "Ver/Letra de la canción": [() => state.lyrics, (on) => { state.lyrics = on; if (on) say(own("Las canciones de la simulación son instrumentales", "The songs in the simulation are instrumental")); }],
+    "Ver/Buscar letras en internet": [() => state.onlineLyrics, (on) => { state.onlineLyrics = on; }],
+    "Archivo/Privado/Sesión privada (no anota nada)": [() => state.private, (on) => { state.private = on; say(on ? T("No se anota nada de lo que ves o escuchas") : ""); }],
     "Ver/Cola": [() => state.showQueue, () => toggleQueue()],
   };
   const keep = (key, after) => [() => state[key], (text) => { state[key] = text; after?.(); }];
@@ -808,6 +840,7 @@
     "Reproducción/Fundido entre canciones": [() => (now().fade ? `${now().fade} segundos` : "No (sin pausas)"), (text) => Sonido.setFade(parseInt(text, 10) || 0)],
     "Reproducción/Apagado automático": [() => state.sleep, setSleep],
     "Sonido/Sonido envolvente": keep("surround", () => Sonido.setSurround(state.surround.startsWith("Auriculares"))),
+    "Sonido/Volumen parejo entre canciones": keep("leveling"),
     "Sonido/Dolby": [() => state.dolby, setCodec("dolby")], "Sonido/DTS": [() => state.dts, setCodec("dts")],
     "Vídeo/Proporción": keep("aspect", () => drawNow()), "Vídeo/Girar": keep("turn", () => drawNow()),
     "Ver/Visualización": [() => state.visual || "Ninguna (carátula)", (text) => setVisual(text === "Ninguna (carátula)" ? "" : text)],
@@ -817,6 +850,8 @@
   };
   const pick = (options, current, set) => options.map((text, i) => ({ text, radio: true, on: current === i, run: () => set(i) }));
   const DYNAMIC = {
+    "Archivo/Abrir disco": () => [{ text: T("Imagen .iso…"), run: PROGRAM.disc }, { text: T("Carpeta de un disco…"), run: PROGRAM.disc }],
+    "Sonido/Salida de sonido": () => [{ text: T("La del sistema"), radio: true, on: true }],
     "Vídeo/Pista de audio": () => (isVideo() ? pick(LANGUAGES, state.audioTrack, (i) => { state.audioTrack = i; }) : [{ text: T("Ninguna"), off: true }]),
     "Vídeo/Subtítulos": () => (isVideo() ? [...pick([T("Sin subtítulos"), ...LANGUAGES], state.subtitle, (i) => { state.subtitle = i; drawVideo(); }), {}, { text: T("Cargar archivo…"), run: onlyHere }] : [{ text: T("Sin subtítulos"), radio: true, on: true }]),
     "Vídeo/Capítulos": () => (isVideo() ? [1, 2, 3, 4].map((number) => ({ text: `${T("Capítulo {number}", { number })}  ·  ${time(((number - 1) * now().track.length) / 4)}`, run: () => Sonido.seekTo(((number - 1) * now().track.length) / 4) })) : [{ text: T("Ninguno"), off: true }]),
@@ -933,7 +968,7 @@
       return { row: el("label", {}, T(text), range, value), reset: () => { range.value = initial; fill(range); change(); } };
     });
     const reset = el("button", { type: "button", class: "push", onclick: () => rows.forEach((row) => row.reset()) }, T("Restablecer"));
-    box(T("Imagen, subtítulos y sincronía"), el("div", {}, el("div", { class: "form sliders" }, rows.map(({ row }) => row)), el("div", { class: "box-actions" }, reset)), []).classList.add("aside");
+    box(T("Imagen y sincronía"), el("div", {}, el("div", { class: "form sliders" }, rows.map(({ row }) => row)), el("div", { class: "box-actions" }, reset)), []).classList.add("aside");
   }
 
   function openEqualizer() {

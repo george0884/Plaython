@@ -1,5 +1,7 @@
 """Ventanas auxiliares: bienvenida, imagen y sincronía, etiquetas y carpetas."""
 
+import html
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -17,9 +19,10 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from .discs import main_title
 from .i18n import N_, tr
 from .library import Library
-from .media import read_tags, write_tags
+from .media import format_time, read_tags, write_tags
 from .widgets import theme
 
 LICENSE = "https://github.com/george0884/Plaython/blob/main/LICENSE"
@@ -112,15 +115,13 @@ class AdjustDialog(QDialog):
         ("Gamma", "gamma", -100, 100, 0, 1),
         (N_("Tono"), "hue", -100, 100, 0, 1),
         (N_("Zoom"), "video-zoom", -100, 200, 0, 100),
-        (N_("Tamaño de subtítulos"), "sub-scale", 5, 30, 10, 10),
-        (N_("Posición de subtítulos"), "sub-pos", 0, 100, 100, 1),
         (N_("Retraso de subtítulos (s)"), "sub-delay", -100, 100, 0, 10),
         (N_("Retraso de audio (s)"), "audio-delay", -100, 100, 0, 10),
     )
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(tr("Imagen, subtítulos y sincronía"))
+        self.setWindowTitle(tr("Imagen y sincronía"))
         self.setMinimumWidth(460)
         self.sliders: dict[str, QSlider] = {}
         form = QFormLayout()
@@ -151,6 +152,33 @@ class AdjustDialog(QDialog):
     def reset(self) -> None:
         for _, option, _, _, initial, _ in self.OPTIONS:
             self.sliders[option].setValue(initial)
+
+
+class DiscDialog(QDialog):
+    """Los títulos de un DVD o un Blu-ray, para elegir por dónde empezar."""
+
+    def __init__(self, name: str, titles: list[dict], parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr("Títulos del disco"))
+        self.resize(420, 360)
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel(f"<b>{html.escape(name)}</b>"))
+        self.list = QListWidget()
+        for number, title in enumerate(titles, 1):
+            chapters = tr("{count} capítulos").format(count=title["chapters"])
+            text = tr("Título {number}").format(number=number)
+            self.list.addItem(f"{text}   ·   {format_time(title['duration'])}   ·   {chapters}")
+        self.list.setCurrentRow(main_title(titles))
+        self.list.itemDoubleClicked.connect(lambda _: self.accept())
+        layout.addWidget(self.list)
+        play = QPushButton(tr("Reproducir"))
+        play.setDefault(True)
+        play.clicked.connect(self.accept)
+        layout.addWidget(play, alignment=Qt.AlignmentFlag.AlignRight)
+
+    @property
+    def chosen(self) -> int:
+        return max(0, self.list.currentRow())
 
 
 class TagDialog(QDialog):

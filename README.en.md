@@ -87,11 +87,12 @@ On Fedora, some formats need the RPM Fusion codecs.
 
 ## What it does
 
-**Library.** Songs, artists, albums, genres and videos, with a search that ignores accents and case. Favorites, most
-played, M3U playlists and a tag editor for one track or a hundred. If the cover is missing, it looks for it online.
+**Library.** Songs, artists, albums, genres and videos, with a search that ignores accents and case. Also by folder,
+just as on the disk. Favorites, most played, M3U playlists and a tag editor for one track or a hundred. If the cover is missing, it looks for it online.
 
 **Music.** MP3, FLAC, OGG, Opus, M4A, WMA, WAV and almost any other format, plus radio by URL. Gapless, or with a 2 to
-12 second crossfade. Drag to reorder the queue.
+12 second crossfade. Drag to reorder the queue. Synced lyrics follow the song, and the volume can stay even from
+one to the next.
 
 **Sound.** 31-band equalizer with a curve and your own presets, surround for headphones, 5.1 and 7.1, and Dolby and DTS
 decoded or sent straight to the receiver. Under the title you can see the format, quality, bitrate and channels.
@@ -100,11 +101,19 @@ decoded or sent straight to the receiver. Under the title you can see the format
 settings, frame stepping and screenshots. Each video resumes where you left off, the time bar shows a thumbnail of the
 scene, and the floating window stays on top while you do something else. Volume goes up to 200%.
 
+It also opens DVD and Blu-ray discs, changes the font, color and outline of subtitles or finds them online, and sends what
+you are watching to the TV over DLNA or Chromecast.
+
+**Private.** Keep files encrypted behind a password, start a session that records nothing, or set a PIN so kids can watch
+a video without touching anything else.
+
 **Your way.** Nine themes, light and dark, that combine with eight colors (**View → Theme** and **View → Color**). Five
 visualizations, compact mode and full screen. Speed from 0.5× to 2×, A-B loop, sleep timer and media keys. Open it and
 pick up where you left off.
 
 **In your language.** Spanish and English, in **View → Language**. [Want to add yours?](TRANSLATING.md)
+
+![Song cover with its synced lyrics beside it](docs/en/lyrics.webp)
 
 | Sunset | Sepia |
 | --- | --- |
@@ -137,7 +146,10 @@ plaython song.mp3 ~/Videos        # files, folders, M3U playlists or URLs
 | `Ctrl+E` | Equalizer |
 | `Ctrl+K` | Next visualization |
 | `Ctrl+2` | Show the current song |
-| `Ctrl+I` | Picture, subtitles and sync |
+| `Ctrl+5` | Show or hide the song lyrics |
+| `Ctrl+I` | Picture and sync |
+| `Ctrl+T` | Send to TV |
+| `Ctrl+Shift+L` | Kids lock |
 | `Ctrl+3` | Compact mode |
 | `Ctrl+4` | Floating window |
 | Wheel over the video | Volume |
@@ -161,18 +173,48 @@ options. They light up when they are on; Dolby and DTS are filled with color whe
   optical output must be the system default and have those formats enabled (in PulseAudio and PipeWire, with
   `pavucontrol`, under **Output Devices → Advanced**).
 
+## Discs, TV, lyrics and subtitles
+
+- **DVD and Blu-ray:** **File → Open disc**. The disc menu is shown with mpv 0.42 or later; with an older one, you choose
+  the title from a list. Commercial discs are usually protected: reading them takes `libdvdcss` or Blu-ray keys, which
+  Plaython doesn't include and which depend on your system and your country's laws.
+- **Send to TV:** **Playback → Send to TV**. The TV and the computer must be on the same network, and the firewall must
+  let the connection in. The file is sent as is: if the TV doesn't support the format, it won't open it.
+- **Lyrics:** first it uses those in the file, or an `.lrc` or `.txt` with the same name. With **View → Look for lyrics
+  online** turned on, missing ones come from [LRCLIB](https://lrclib.net/).
+- **Online subtitles:** they come from [OpenSubtitles](https://www.opensubtitles.com/en/consumers), which asks for a free API
+  key. Create it once in your account and paste it in the search window.
+
+## Private files
+
+**File → Private → Make files private** encrypts each file with AES-256, checks the copy and deletes the original. They
+can only be seen in Plaython, with the password, and never touch the disk unencrypted while playing.
+
+- **If you forget the password there is no way to recover them**, not even by asking here. Keep a copy of what matters.
+- Deleting a file doesn't always remove its contents from the disk, especially on an SSD. If that worries you, encrypt the
+  whole disk too.
+- They are in `~/.local/share/plaython/privado`. To move to another computer, copy that whole folder.
+
+The kids lock prevents stray taps in Plaython, but not switching to another program.
+
 ## Privacy
 
 Plaython collects no data: no analytics, ads, accounts or trackers. Your library, playlists and settings stay on your
 computer.
 
-On its own, it only goes online for two things, and you can turn both off:
+On its own, it only goes online for the following, and you can turn all of it off:
 
 - **Looking for missing covers:** it sends the artist and album (or title) to [MusicBrainz](https://musicbrainz.org/), and
   downloads the image from [Cover Art Archive](https://coverartarchive.org/). Turn it off in **View → Look for covers
   online**.
+- **Looking for lyrics:** off by default. It sends the artist, title, album and length to LRCLIB.
 - **Telling you about new versions:** it asks GitHub for the latest one once a day. Turn it off in **Help → Notify me of
   new versions**. With apt it doesn't ask, because the system already tells you.
+
+When you search for subtitles, it sends the title and a fingerprint of the video to OpenSubtitles, with your key. The key
+and user name stay in the settings on your computer; the password is not saved. When you send to the TV, the file goes
+straight to it over your network. In a private session it doesn't look for covers or lyrics, and it never sends anything
+about private files.
 
 As with any connection, those services see your IP address and the Plaython version. If you open an internet address to
 play it, Plaython connects to it.

@@ -1,5 +1,7 @@
 """Ventana principal."""
 
+import contextlib
+import hashlib
 import html
 import json
 import os
@@ -8,7 +10,19 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QElapsedTimer, QEvent, QPoint, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import (
+    QElapsedTimer,
+    QEvent,
+    QPoint,
+    QSettings,
+    QSize,
+    QStandardPaths,
+    Qt,
+    QThread,
+    QTimer,
+    QUrl,
+    Signal,
+)
 from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QImage, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -24,6 +38,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
+    QProgressDialog,
     QPushButton,
     QSizePolicy,
     QSplitter,
@@ -32,13 +47,15 @@ from PySide6.QtWidgets import (
     QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
+    QTreeWidgetItemIterator,
     QVBoxLayout,
     QWidget,
 )
 
-from . import __version__, covers, equalizer, i18n, integration, updates
+from . import __version__, covers, discs, equalizer, i18n, integration, lyrics, updates
+from .castdialog import CastDialog
 from .desktop import Desktop
-from .dialogs import AdjustDialog, FoldersDialog, TagDialog, WelcomeDialog
+from .dialogs import AdjustDialog, DiscDialog, FoldersDialog, TagDialog, WelcomeDialog
 from .engine import PASSTHROUGH, SURROUND, VISUALIZATIONS, Engine
 from .eqwindow import EqualizerDialog
 from .i18n import N_, tr
@@ -58,6 +75,9 @@ from .player import Player
 from .playlists import read_m3u, write_m3u
 from .playqueue import REPEAT_ALL, REPEAT_OFF, REPEAT_ONE
 from .previews import Previews
+from .private import KidsLock, PasswordDialog, PinDialog, VaultThread
+from .subtitledialogs import SubtitleSearchDialog, SubtitleStyleDialog, mpv_style, read_style
+from .vault import SCHEME, Vault, VaultError, free_name
 from .widgets import (
     ACCENTS,
     LIGHT_THEMES,
@@ -65,6 +85,7 @@ from .widgets import (
     ClickLabel,
     ClickSlider,
     CoverWidget,
+    LyricsView,
     PreviewBox,
     TrackModel,
     VideoWidget,
@@ -91,6 +112,8 @@ VIEW_NAMES = {
     "favorites": N_("Favoritos"),
     "most_played": N_("Más reproducidas"),
     "recent": N_("Añadidas recientemente"),
+    "folders": N_("Carpetas"),
+    "private": N_("Privado"),
 }
 UNKNOWN = N_("(Desconocido)")
 SURROUND_NAMES = {
@@ -99,6 +122,7 @@ SURROUND_NAMES = {
     N_("Altavoces 5.1"): "5.1",
     N_("Altavoces 7.1"): "7.1",
 }
+LEVELING = {N_("No"): "", N_("Cada canción igual"): "track", N_("Cada disco igual"): "album"}
 PASSTHROUGH_NAMES = {
     "": N_("Decodificar en Plaython"),
     "hdmi": N_("Directo al receptor por HDMI"),
@@ -115,13 +139,26 @@ tus listas y tus ajustes se quedan en tu equipo.
 <ul>
 <li><b>Carátulas que faltan:</b> envía el artista y el álbum (o el título) a MusicBrainz, y baja la imagen de Cover Art
 Archive. Se apaga en <b>Ver → Buscar carátulas en internet</b>.</li>
+<li><b>Letras de canciones:</b> viene apagado. Si lo enciendes en <b>Ver → Buscar letras en internet</b>, envía el
+artista, el título, el álbum y la duración a LRCLIB.</li>
 {updates}</ul>
+Al buscar subtítulos, envía el título y una huella del vídeo a OpenSubtitles. Al enviar a la tele, el archivo va
+directo a ella por la red de tu casa.
+<br><br>
 Como en cualquier conexión, esos servicios ven tu dirección IP y la versión de Plaython. Si abres una dirección de
 internet para reproducirla, Plaython se conecta a ella.
 <br><br>Para saber cuánto se usa, el autor solo mira los contadores públicos de descargas de GitHub y Launchpad.""")
 PRIVACY_UPDATES = N_("""<li><b>Versiones nuevas:</b> pregunta a GitHub, una vez al día, cuál es la última. Se apaga en
 <b>Ayuda → Avisar de versiones nuevas</b>.</li>
 """)
+DISC_KEYS = {
+    Qt.Key.Key_Up: "up",
+    Qt.Key.Key_Down: "down",
+    Qt.Key.Key_Left: "left",
+    Qt.Key.Key_Right: "right",
+    Qt.Key.Key_Return: "select",
+    Qt.Key.Key_Enter: "select",
+}
 CODEC_FAMILY_NAMES = {"dolby": "Dolby", "dts": "DTS"}
 VOLUME_MAX = 200
 CROSSFADES = (0, 2, 4, 6, 8, 12)
@@ -138,6 +175,16 @@ SLEEP = {
 def _keys(options: dict) -> dict:
     """Las opciones de un menú, con su texto traducido."""
     return {tr(text): value for text, value in options.items()}
+
+
+def forget_thumbnails(path: str) -> None:
+    """Borra las miniaturas que el sistema guardó de un archivo que pasó a ser privado."""
+    cache = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericCacheLocation)
+    address = QUrl.fromLocalFile(path).toString(QUrl.ComponentFormattingOption.FullyEncoded)
+    name = hashlib.md5(address.encode(), usedforsecurity=False).hexdigest()
+    for thumbnail in Path(cache, "thumbnails").glob(f"*/{name}.png"):
+        with contextlib.suppress(OSError):
+            thumbnail.unlink()
 
 
 def memory_in_use() -> int:
@@ -180,6 +227,34 @@ class CoverThread(QThread):
             self.found.emit(self.track["path"])
 
 
+class LyricsThread(QThread):
+    """Busca en internet la letra de una canción sin congelar la ventana."""
+
+    found = Signal(str)
+
+    def __init__(self, folder: str, track: dict, parent=None):
+        super().__init__(parent)
+        self._folder = folder
+        self.track = track
+
+    def run(self) -> None:
+        if lyrics.fetch(self._folder, self.track):
+            self.found.emit(self.track["path"])
+
+
+class DiscThread(QThread):
+    """Lee los títulos de un disco: uno de verdad puede tardar varios segundos."""
+
+    read = Signal(str, object)
+
+    def __init__(self, device: str, parent=None):
+        super().__init__(parent)
+        self._device = device
+
+    def run(self) -> None:
+        self.read.emit(self._device, discs.read(self._device))
+
+
 class UpdateThread(QThread):
     """Pregunta por la última versión publicada sin congelar la ventana."""
 
@@ -208,6 +283,21 @@ class MainWindow(QMainWindow):
         cache = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation)
         self.cover_folder = os.path.join(cache, "caratulas")
         covers.forget_old(os.path.join(cache, "covers"))
+        self.online_lyrics = settings.value("online_lyrics", False, type=bool)
+        self.lyrics_folder = os.path.join(cache, "letras")
+        self._lyrics_thread: LyricsThread | None = None
+        self._lyrics_wanted: dict | None = None
+        # Junto a la biblioteca: es un dato de la persona, no algo que se pueda volver a bajar
+        self.vault = Vault(os.path.join(os.path.dirname(library.filename), "privado"))
+        self._vault_thread: VaultThread | None = None
+        self.engine.serve(SCHEME, self._open_private)
+        self._disc_thread: DiscThread | None = None
+        self._disc: tuple[str, str, list[dict]] | None = None  # tipo, lectora y títulos del último abierto
+        self._cast: CastDialog | None = None
+        self._subtitle_search: SubtitleSearchDialog | None = None
+        self._subtitle_look: SubtitleStyleDialog | None = None
+        self._subtitle_style = read_style(settings.value("subtitle_style", ""))
+        self.engine.set_subtitle_style(mpv_style(self._subtitle_style, self.engine.ass_override))
         self._scan_again = False
         self._equalizer: EqualizerDialog | None = None
         self._covers: dict[str, QIcon] = {}
@@ -235,6 +325,7 @@ class MainWindow(QMainWindow):
         self._sleep_timer = QTimer(self, singleShot=True)
         self._sleep_timer.timeout.connect(self.player.pause)
         self._build_ui()
+        self.kids = KidsLock(self)
         self._build_menus()
         self._connect()
         self._mark_visualization()
@@ -303,8 +394,19 @@ class MainWindow(QMainWindow):
         column.addWidget(self.empty_button, alignment=Qt.AlignmentFlag.AlignHCenter)
         column.addStretch()
 
+        self.folder_list = QListWidget()  # las subcarpetas, encima de las pistas
+        self.folder_list.setIconSize(QSize(22, 22))
+        self.folder_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.folder_list.hide()
+        self.table_page = QWidget()
+        column = QVBoxLayout(self.table_page)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        column.addWidget(self.folder_list)
+        column.addWidget(self.table, 1)
+
         self.lists = QStackedWidget()
-        for page in (self.table, self.groups, welcome):
+        for page in (self.table_page, self.groups, welcome):
             self.lists.addWidget(page)
         self.browser = QWidget()
         layout = QVBoxLayout(self.browser)
@@ -345,6 +447,10 @@ class MainWindow(QMainWindow):
         self.memory_label = QLabel()
         self.memory_label.setObjectName("memory")
         self.memory_label.setToolTip(tr("Memoria RAM que usa Plaython"))
+        self.private_label = QLabel(tr("Sesión privada"), objectName="private")
+        self.private_label.setToolTip(tr("No se anota nada de lo que ves o escuchas"))
+        self.private_label.hide()
+        self.statusBar().addPermanentWidget(self.private_label)
         self.statusBar().addPermanentWidget(self.memory_label)
         left = QWidget()
         side = QVBoxLayout(left)
@@ -394,7 +500,14 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(self.music_page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        layout.addWidget(self.cover, 2)
+        self.lyrics = LyricsView()
+        self.lyrics.hide()
+        self.lyrics.line_chosen.connect(lambda start: self.engine.seek(start, exact=True))
+        row = QHBoxLayout()
+        row.setSpacing(0)
+        row.addWidget(self.cover, 1)
+        row.addWidget(self.lyrics, 1)
+        layout.addLayout(row, 2)
         layout.addWidget(self.visual_panel, 1)
         return self.music_page
 
@@ -537,6 +650,19 @@ class MainWindow(QMainWindow):
         self._action(menu, tr("Abrir archivos…"), self.open_files, "Ctrl+O")
         self._action(menu, tr("Abrir carpeta…"), self.open_folder, "Ctrl+Shift+O")
         self._action(menu, tr("Abrir URL…"), self.open_url, "Ctrl+U")
+        self.disc_menu = menu.addMenu(tr("Abrir disco"))
+        self.disc_menu.aboutToShow.connect(self._fill_discs)
+        menu.addSeparator()
+        submenu = menu.addMenu(tr("Privado"))
+        self._action(submenu, tr("Ver lo privado"), lambda: self.show_view("private"))
+        self._action(submenu, tr("Guardar archivos en privado…"), self.choose_private)
+        self.close_vault_action = self._action(submenu, tr("Cerrar lo privado"), self.close_vault)
+        self.password_action = self._action(submenu, tr("Cambiar la contraseña…"), self.change_password)
+        submenu.addSeparator()
+        self.private_action = self._action(
+            submenu, tr("Sesión privada (no anota nada)"), self.set_private_session, checkable=True
+        )
+        submenu.aboutToShow.connect(self._mark_vault)
         menu.addSeparator()
         self._action(menu, tr("Carpetas de la biblioteca…"), self.edit_folders)
         self._action(menu, tr("Actualizar biblioteca"), self.start_scan, "F5")
@@ -567,10 +693,18 @@ class MainWindow(QMainWindow):
         fades = {tr("{seconds} segundos").format(seconds=s) if s else tr("No (sin pausas)"): s for s in CROSSFADES}
         self._choices(menu.addMenu(tr("Fundido entre canciones")), fades, self.player.crossfade, self.set_crossfade)
         self._action(menu, tr("Repetir tramo A-B"), self.cycle_ab_loop, "Ctrl+R")
+        self._action(menu, tr("Enviar a la tele…"), self.cast_to_tv, "Ctrl+T")
         self.sleep_actions = self._choices(menu.addMenu(tr("Apagado automático")), _keys(SLEEP), 0, self.set_sleep)
 
         menu = bar.addMenu(tr("&Sonido"))
         self._action(menu, tr("Ecualizador…"), self.show_equalizer, "Ctrl+E")
+        self.device_menu = menu.addMenu(tr("Salida de sonido"))
+        self.device_menu.aboutToShow.connect(self._fill_devices)
+        self.engine.set_device(self.settings.value("audio_device", "auto"))
+        saved = self.settings.value("leveling", "")
+        saved = saved if saved in LEVELING.values() else ""
+        self.player.set_leveling(saved)
+        self._choices(menu.addMenu(tr("Volumen parejo entre canciones")), _keys(LEVELING), saved, self.set_leveling)
         saved = self.settings.value("surround", "")
         saved = saved if saved in SURROUND else ""
         self.engine.set_surround(saved)
@@ -604,7 +738,8 @@ class MainWindow(QMainWindow):
         self.chapter_menu = menu.addMenu(tr("Capítulos"))
         self.chapter_menu.aboutToShow.connect(self._fill_chapters)
         menu.addSeparator()
-        self._action(menu, tr("Imagen, subtítulos y sincronía…"), self.show_adjust, "Ctrl+I")
+        self._action(menu, tr("Aspecto de los subtítulos…"), self.show_subtitle_style)
+        self._action(menu, tr("Imagen y sincronía…"), self.show_adjust, "Ctrl+I")
         self._action(
             menu, tr("Desentrelazar"), lambda on: self.engine.set_option("deinterlace", on), "D", checkable=True
         )
@@ -616,6 +751,10 @@ class MainWindow(QMainWindow):
         self._action(menu, tr("Fotograma anterior"), lambda: self.engine.frame_step(True), ",")
         self._action(menu, tr("Fotograma siguiente"), self.engine.frame_step, ".")
         self._action(menu, tr("Capturar imagen"), self.take_screenshot, "Ctrl+P")
+        menu.addSeparator()
+        self.titles_action = self._action(menu, tr("Menú del disco"), self.show_disc_menu)
+        menu.aboutToShow.connect(lambda: self.titles_action.setEnabled(self._disc is not None))
+        self._action(menu, tr("Bloqueo para niños…"), self.lock_for_kids, "Ctrl+Shift+L")
         self.audio_menu.aboutToShow.connect(lambda: self._fill_streams("audio"))
         self.subtitle_menu.aboutToShow.connect(lambda: self._fill_streams("sub"))
 
@@ -648,6 +787,12 @@ class MainWindow(QMainWindow):
             menu, tr("Buscar carátulas en internet"), self.set_online_covers, checkable=True
         )
         self.online_action.setChecked(self.online_covers)
+        self.lyrics_action = self._action(menu, tr("Letra de la canción"), self.set_lyrics, "Ctrl+5", checkable=True)
+        self.lyrics_action.setChecked(self.settings.value("lyrics", True, type=bool))
+        self.online_lyrics_action = self._action(
+            menu, tr("Buscar letras en internet"), self.set_online_lyrics, checkable=True
+        )
+        self.online_lyrics_action.setChecked(self.online_lyrics)
         menu.addSeparator()
         self.queue_action = self._action(menu, tr("Cola"), self.queue_panel.setVisible, "Ctrl+L", checkable=True)
         self.queue_action.setChecked(True)
@@ -679,7 +824,9 @@ class MainWindow(QMainWindow):
         self.sidebar.currentItemChanged.connect(self._on_sidebar)
         self.sidebar.itemClicked.connect(lambda item, _: self._on_sidebar(item))
         self.sidebar.customContextMenuRequested.connect(self._sidebar_menu)
-        self.back.clicked.connect(lambda: self.show_view(self.view[0]))
+        self.back.clicked.connect(self._go_back)
+        self.folder_list.itemActivated.connect(lambda item: self.show_view("folders", item.data(ROLE)))
+        self.folder_list.customContextMenuRequested.connect(self._folder_menu)
         self.search.textChanged.connect(self._on_search)
         self.table.doubleClicked.connect(lambda index: self._play_row(index.row()))
         self.table.activated.connect(self._on_activated)
@@ -687,7 +834,7 @@ class MainWindow(QMainWindow):
         self.table.customContextMenuRequested.connect(self._track_menu)
         self.table.horizontalHeader().sortIndicatorChanged.connect(self.model.sort)
         self.groups.itemActivated.connect(self._open_group)
-        self.empty_button.clicked.connect(self.add_library_folder)
+        self.empty_button.clicked.connect(self._on_empty_button)
         self.queue_list.itemDoubleClicked.connect(lambda item: self.player.jump(self.queue_list.row(item)))
         self.queue_list.customContextMenuRequested.connect(self._queue_menu)
         self.queue_list.model().rowsMoved.connect(self._on_queue_moved)
@@ -697,6 +844,8 @@ class MainWindow(QMainWindow):
             video.wheel_turned.connect(lambda steps: self.set_volume(self.volume.value() + 5 * steps))
             video.dragged.connect(self._on_video_drag)
             video.drag_ended.connect(self._on_video_drag_end)
+            video.moved.connect(lambda x, y: self._on_disc_pointer("mouse-move", x, y))
+            video.clicked.connect(lambda x, y: self._on_disc_pointer("mouse-click", x, y))
         self.cover.double_clicked.connect(self._on_double_click)
 
         self.play_button.clicked.connect(self.player.toggle)
@@ -768,9 +917,21 @@ class MainWindow(QMainWindow):
         for parent, name, key in entries:
             item = QTreeWidgetItem(parent, [name])
             item.setData(0, ROLE, key)
-            if key == getattr(self, "view", None):
-                self.sidebar.setCurrentItem(item)
         self.sidebar.blockSignals(False)
+        self._mark_sidebar()
+
+    def _mark_sidebar(self) -> None:
+        """Marca la vista abierta, se haya llegado como se haya llegado."""
+        name, value = getattr(self, "view", ("", None))
+        wanted = (name, value if name == "playlist" else None)
+        found = QTreeWidgetItemIterator(self.sidebar)
+        while item := found.value():
+            if (key := item.data(0, ROLE)) and tuple(key) == wanted:
+                self.sidebar.blockSignals(True)
+                self.sidebar.setCurrentItem(item)
+                self.sidebar.blockSignals(False)
+                return
+            found += 1
 
     def _on_sidebar(self, item, _previous=None) -> None:
         key = item.data(0, ROLE) if item else None
@@ -789,17 +950,28 @@ class MainWindow(QMainWindow):
             self.search.blockSignals(False)
             self.model.set_query("")
             self.table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+        if name == "folders" and value is None and len(tops := self.library.top_folders()) == 1:
+            value = tops[0]["path"]  # con una sola carpeta, directo a lo que hay dentro
         self.view = (name, value)
+        self._mark_sidebar()
         self.pages.setCurrentWidget(self.browser)
+        self.folder_list.setVisible(name == "folders")
+        self.table.show()
         self._pending_covers = []
         grouped = name in ("artist", "album", "genre")
-        self.back.setVisible(grouped and value is not None)
+        self.back.setVisible(grouped and value is not None or name == "folders" and self._parent_folder() != value)
         if grouped and value is None:
             self.heading.setText(tr(VIEW_NAMES[name]))
             self._fill_groups()
             return
         if grouped:
             tracks, title = self.library.group_tracks(name, value), value or tr(UNKNOWN)
+        elif name == "folders":
+            self.heading.setText(os.path.basename(value) or value if value else tr(VIEW_NAMES[name]))
+            self._fill_folder()
+            return
+        elif name == "private":
+            tracks, title = self.vault.items(), tr(VIEW_NAMES[name])
         elif name == "playlist":
             tracks = self.library.playlist_tracks(value)
             title = next((p["name"] for p in self.library.playlists() if p["id"] == value), "")
@@ -819,7 +991,11 @@ class MainWindow(QMainWindow):
 
     def _show_list(self, widget: QWidget, has_content: bool) -> None:
         if has_content:
-            self.lists.setCurrentWidget(widget)
+            self.lists.setCurrentWidget(self.table_page if widget is self.table else widget)
+            return
+        self.empty_button.setText(tr("Añadir una carpeta…"))
+        if self.view[0] == "private":
+            self._show_private_door()
             return
         has_folders = bool(self.library.folders())
         texts = {
@@ -835,7 +1011,233 @@ class MainWindow(QMainWindow):
     def _update_count(self) -> None:
         rows = self.model.rows
         total = format_time(sum(t["duration"] or 0 for t in rows))
-        self.count.setText(f"{len(rows)} pistas · {total}" if rows else "")
+        self.count.setText(tr("{count} pistas · {time}").format(count=len(rows), time=total) if rows else "")
+
+    # Carpetas, como están en el disco
+
+    def _parent_folder(self) -> str | None:
+        """La carpeta de encima, o None si es la lista de todas. Sin salir de las de la biblioteca."""
+        value = self.view[1]
+        tops = [folder["path"] for folder in self.library.top_folders()]
+        if value in tops:
+            return value if len(tops) == 1 else None
+        return os.path.dirname(value) if value else None
+
+    def _go_back(self) -> None:
+        self.show_view(self.view[0], self._parent_folder() if self.view[0] == "folders" else None)
+
+    def _fill_folder(self) -> None:
+        """Las subcarpetas arriba y las pistas abajo. Al buscar, se mira también lo de dentro."""
+        folder, query = self.view[1], self.search.text()
+        if folder is None:
+            folders, tracks = self.library.top_folders(), []
+            if query:
+                tracks = [track for top in folders for track in self.library.folder_tracks(top["path"])]
+        elif query:
+            folders, tracks = [], self.library.folder_tracks(folder)
+        else:
+            folders, tracks = self.library.folder(folder)
+        folders = [] if query else folders
+        self.folder_list.clear()
+        for entry in folders:
+            item = QListWidgetItem(icon("folder"), f"{entry['name']}   ({entry['count']})", self.folder_list)
+            item.setData(ROLE, entry["path"])
+        self.model.set_tracks(tracks)
+        self.model.set_query(query)
+        self.folder_list.setVisible(bool(folders))
+        self.table.setVisible(bool(tracks) or bool(query))
+        rows = self.folder_list.sizeHintForRow(0) * len(folders) + 6
+        self.folder_list.setMaximumHeight(min(rows, max(120, self.lists.height() // 2)) if tracks else 16777215)
+        self._show_list(self.table, bool(folders or tracks or query))
+        self._update_count()
+
+    def _folder_menu(self, position) -> None:
+        item = self.folder_list.itemAt(position)
+        if not item:
+            return
+        tracks = self.library.folder_tracks(item.data(ROLE))
+        menu = QMenu(self)
+        menu.addAction(tr("Reproducir"), lambda: self.player.play_tracks(tracks))
+        menu.addAction(tr("Reproducir a continuación"), lambda: self.player.enqueue(tracks, True))
+        menu.addAction(tr("Añadir a la cola"), lambda: self.player.enqueue(tracks))
+        self._playlist_submenu(menu, tracks)
+        menu.exec(self.folder_list.viewport().mapToGlobal(position))
+
+    # Lo privado
+
+    def _on_empty_button(self) -> None:
+        if self.view[0] != "private":
+            self.add_library_folder()
+        elif self.vault.is_open:
+            self.choose_private()
+        elif self.unlock_vault():
+            self.show_view("private")
+
+    def _show_private_door(self) -> None:
+        if self.vault.is_open:
+            text, button = tr("Todavía no guardaste nada en privado."), tr("Guardar archivos en privado…")
+        elif self.vault.exists:
+            text, button = tr("Lo privado está cerrado."), tr("Abrir con la contraseña…")
+        else:
+            text = tr("Guarda aquí, cifrados y con contraseña, los vídeos y canciones que nadie más deba ver.")
+            button = tr("Crear la contraseña…")
+        self.empty_label.setText(text)
+        self.empty_button.setText(button)
+        self.empty_button.show()
+        self.lists.setCurrentIndex(2)
+
+    def _mark_vault(self) -> None:
+        self.close_vault_action.setEnabled(self.vault.is_open)
+        self.password_action.setEnabled(self.vault.exists)
+
+    def unlock_vault(self) -> bool:
+        """Pide la contraseña, o la crea la primera vez. False si se canceló."""
+        if self.vault.is_open:
+            return True
+        dialog = PasswordDialog(self.vault.open if self.vault.exists else None, self)
+        if dialog.exec() != PasswordDialog.DialogCode.Accepted:
+            return False
+        if not self.vault.is_open:
+            try:
+                self.vault.create(dialog.new.text())
+            except (OSError, VaultError) as error:
+                QMessageBox.warning(self, tr("Privado"), str(error))
+                return False
+        return True
+
+    def change_password(self) -> None:
+        dialog = PasswordDialog(None, self, old=True)
+        dialog._check = lambda old: self.vault.change_password(old, dialog.new.text())
+        if dialog.exec() == PasswordDialog.DialogCode.Accepted:
+            self.statusBar().showMessage(tr("La contraseña de lo privado cambió"), 6000)
+
+    def close_vault(self) -> None:
+        """Olvida la llave y saca de la cola lo privado."""
+        queue = self.player.queue.items
+        self.player.remove([index for index, track in enumerate(queue) if track.get("private")])
+        self.vault.close()
+        if self.view[0] == "private":
+            self.show_view("private")
+
+    def _open_private(self, address: str):
+        """Lo llama mpv, desde su hilo, al abrir privado://…"""
+        try:
+            return self.vault.reader(address)
+        except (OSError, VaultError) as error:
+            raise ValueError(str(error)) from error  # así sabe mpv que no se pudo
+
+    def choose_private(self) -> None:
+        patterns = " ".join(f"*{ext}" for ext in sorted(MEDIA_EXTS))
+        files, _ = QFileDialog.getOpenFileNames(
+            self, tr("Guardar en privado"), "", tr("Multimedia ({patterns})").format(patterns=patterns)
+        )
+        self.make_private(files)
+
+    def make_private(self, paths: list[str]) -> None:
+        """Cifra los archivos y, cuando la copia está comprobada, borra los originales."""
+        paths = [path for path in paths if not is_url(path) and os.path.isfile(path)]
+        if not paths or self._vault_thread or not self.unlock_vault():
+            return
+        question = tr(
+            "Se guarda una copia cifrada de {count} archivos, se comprueba y después se borran los originales."
+            "<br><br>Solo se podrán ver aquí, con la contraseña. ¿Seguir?"
+        )
+        if (
+            QMessageBox.question(self, tr("Guardar en privado"), question.format(count=len(paths)))
+            != QMessageBox.StandardButton.Yes
+        ):
+            return
+        queue = self.player.queue.items
+        self.player.remove([index for index, track in enumerate(queue) if track["path"] in paths])
+
+        def work(path: str):
+            return lambda progress, cancelled: path if self.vault.add(path, progress, cancelled) else None
+
+        self._run_vault([(os.path.basename(path), work(path)) for path in paths], self._on_hidden)
+
+    def _on_hidden(self, path: str | None) -> None:
+        if not path:
+            return
+        try:
+            os.remove(path)
+        except OSError:
+            self._vault_errors.append(
+                tr("{name}: la copia privada está lista, pero no se pudo borrar el original").format(
+                    name=os.path.basename(path)
+                )
+            )
+            return
+        self.library.forget(path)
+        forget_thumbnails(path)
+
+    def _take_out(self, tracks: list[dict]) -> None:
+        """Devuelve los archivos a una carpeta normal y los quita de lo privado."""
+        folder = QFileDialog.getExistingDirectory(self, tr("¿Dónde los dejo?"))
+        if not folder or self._vault_thread:
+            return
+        self._stop_private(tracks)
+
+        def work(address: str):
+            def run(progress, cancelled):
+                target = free_name(folder, self.vault.file_name(address))
+                return address if self.vault.extract(address, target, progress, cancelled) else None
+
+            return run
+
+        jobs = [(track["title"], work(track["path"])) for track in tracks]
+        self._run_vault(jobs, lambda address: self.vault.remove(address) if address else None)
+
+    def _delete_private(self, tracks: list[dict]) -> None:
+        question = tr("¿Borrar {count} archivos de lo privado? No van a la papelera: no se pueden recuperar.")
+        answer = QMessageBox.question(self, tr("Borrar"), question.format(count=len(tracks)))
+        if answer == QMessageBox.StandardButton.Yes:
+            self._stop_private(tracks)
+            for track in tracks:
+                self.vault.remove(track["path"])
+            self.refresh_view()
+
+    def _stop_private(self, tracks: list[dict]) -> None:
+        paths = {track["path"] for track in tracks}
+        self.player.remove([i for i, track in enumerate(self.player.queue.items) if track["path"] in paths])
+
+    def _run_vault(self, jobs: list, done) -> None:
+        self._vault_errors: list[str] = []
+        box = QProgressDialog(tr("Preparando…"), tr("Cancelar"), 0, 100, self)
+        box.setWindowTitle(tr("Privado"))
+        box.setWindowModality(Qt.WindowModality.WindowModal)
+        box.setMinimumDuration(300)
+        box.setAutoReset(False)
+        thread = self._vault_thread = VaultThread(jobs, self)
+
+        def on_progress(percent: int, name: str) -> None:
+            box.setLabelText(name)
+            box.setValue(percent)
+
+        def on_finished() -> None:
+            self._vault_thread = None
+            box.canceled.disconnect()
+            box.close()
+            box.deleteLater()
+            self.refresh_view()
+            if self._vault_errors:
+                QMessageBox.warning(self, tr("Privado"), "\n".join(self._vault_errors))
+
+        thread.progress.connect(on_progress)
+        thread.one_done.connect(done)
+        thread.failed.connect(lambda text: self._vault_errors.append(text))
+        thread.finished.connect(on_finished)
+        box.canceled.connect(thread.requestInterruption)
+        thread.start()
+
+    def set_private_session(self, on: bool) -> None:
+        """Ni historial, ni por dónde ibas, ni búsquedas en internet. Al terminar se vacía la cola."""
+        if on:
+            self.player.save_position()  # lo de antes de empezar sí cuenta
+            self._session_before = self._session()
+        elif self.player.private_session:
+            self.player.clear()
+        self.player.private_session = on
+        self.private_label.setVisible(on)
 
     def _fill_groups(self) -> None:
         field = self.view[0]
@@ -886,6 +1288,8 @@ class MainWindow(QMainWindow):
     def _on_search(self, text: str) -> None:
         if self.view[0] in ("artist", "album", "genre") and self.view[1] is None:
             self._fill_groups()
+        elif self.view[0] == "folders":
+            self._fill_folder()
         else:
             self.model.set_query(text)
             self._update_count()
@@ -913,6 +1317,7 @@ class MainWindow(QMainWindow):
     def _expand_visual(self, expanded: bool) -> None:
         """Deja la visualización sola, sin la carátula, o vuelve a mostrar las dos."""
         self.cover.setVisible(not expanded)
+        self._place_lyrics()
         tip = tr("Mostrar la carátula") if expanded else tr("Ampliar la visualización")
         self.visual_expand.setToolTip(tip)
         self.visual_expand.setAccessibleName(tip)
@@ -939,6 +1344,9 @@ class MainWindow(QMainWindow):
             self.set_favorite([self.model.rows[index.row()]])
 
     def set_favorite(self, tracks: list[dict]) -> None:
+        tracks = [track for track in tracks if not track.get("private")]
+        if not tracks:
+            return
         favorite = not all(track["favorite"] for track in tracks)
         for track in tracks:
             self.library.set_favorite(track["path"], favorite)
@@ -955,18 +1363,27 @@ class MainWindow(QMainWindow):
         menu.addAction(tr("Reproducir"), lambda: self.player.play_tracks(tracks))
         menu.addAction(tr("Reproducir a continuación"), lambda: self.player.enqueue(tracks, True))
         menu.addAction(tr("Añadir a la cola"), lambda: self.player.enqueue(tracks))
+        if self.view[0] == "private":
+            menu.addSeparator()
+            menu.addAction(tr("Sacar de lo privado…"), lambda: self._take_out(tracks))
+            menu.addAction(tr("Borrar…"), lambda: self._delete_private(tracks))
+            menu.exec(self.table.viewport().mapToGlobal(position))
+            return
         self._playlist_submenu(menu, tracks)
         menu.addSeparator()
         text = tr("Quitar de favoritos") if all(t["favorite"] for t in tracks) else tr("Añadir a favoritos")
         menu.addAction(text, lambda: self.set_favorite(tracks))
         menu.addAction(tr("Editar información…"), lambda: self.edit_tags(tracks))
+        menu.addAction(tr("Guardar en privado…"), lambda: self.make_private([track["path"] for track in tracks]))
         if self.view[0] == "playlist":
             menu.addSeparator()
             menu.addAction(tr("Quitar de la lista"), lambda: self._remove_from_playlist(tracks))
         menu.exec(self.table.viewport().mapToGlobal(position))
 
     def _playlist_submenu(self, menu: QMenu, tracks: list[dict]) -> None:
-        paths = [track["path"] for track in tracks]
+        paths = [track["path"] for track in tracks if not track.get("private")]
+        if not paths:
+            return
         submenu = menu.addMenu(tr("Añadir a una lista"))
         submenu.addAction(tr("Nueva lista…"), lambda: self.new_playlist(paths))
         submenu.addSeparator()
@@ -1017,8 +1434,8 @@ class MainWindow(QMainWindow):
         self.refresh_view()
 
     def save_queue(self) -> None:
-        if self.player.queue.items:
-            self.new_playlist([track["path"] for track in self.player.queue.items])
+        if paths := [track["path"] for track in self.player.queue.items if not track.get("private")]:
+            self.new_playlist(paths)
 
     def import_playlist(self) -> None:
         filename, _ = QFileDialog.getOpenFileName(
@@ -1110,7 +1527,7 @@ class MainWindow(QMainWindow):
     # Abrir archivos
 
     def open_files(self) -> None:
-        patterns = " ".join(f"*{ext}" for ext in sorted(MEDIA_EXTS | PLAYLIST_EXTS))
+        patterns = " ".join(f"*{ext}" for ext in sorted(MEDIA_EXTS | PLAYLIST_EXTS | {".iso"}))
         files, _ = QFileDialog.getOpenFileNames(
             self,
             tr("Abrir archivos"),
@@ -1133,7 +1550,136 @@ class MainWindow(QMainWindow):
                 self, tr("Dirección no válida"), tr("Escribe la dirección completa, con http:// o https://")
             )
 
+    # Discos
+
+    def _fill_discs(self) -> None:
+        self.disc_menu.clear()
+        for drive in discs.drives():
+            self.disc_menu.addAction(tr("Lectora {name}").format(name=drive), lambda d=drive: self.open_disc(d))
+        if not self.disc_menu.isEmpty():
+            self.disc_menu.addSeparator()
+        self.disc_menu.addAction(tr("Imagen .iso…"), self._choose_iso)
+        self.disc_menu.addAction(tr("Carpeta de un disco…"), self._choose_disc_folder)
+
+    def _choose_iso(self) -> None:
+        name, _ = QFileDialog.getOpenFileName(
+            self, tr("Abrir disco"), "", tr("Imágenes de disco ({patterns})").format(patterns="*.iso *.ISO")
+        )
+        if name:
+            self.open_disc(name)
+
+    def _choose_disc_folder(self) -> None:
+        if folder := QFileDialog.getExistingDirectory(self, tr("Carpeta con VIDEO_TS o BDMV")):
+            self.open_disc(folder)
+
+    def open_disc(self, device: str) -> None:
+        if self._disc_thread:
+            return
+        self.statusBar().showMessage(tr("Leyendo el disco…"))
+        self._disc_thread = DiscThread(discs.root_of(device), self)
+        self._disc_thread.read.connect(self._on_disc)
+        self._disc_thread.finished.connect(lambda: setattr(self, "_disc_thread", None))
+        self._disc_thread.start()
+
+    def _on_disc(self, device: str, found: tuple[str, list[dict]] | None) -> None:
+        self.statusBar().clearMessage()
+        if not found:
+            QMessageBox.warning(
+                self,
+                tr("No se puede abrir el disco"),
+                tr(
+                    "No es un DVD o Blu-ray de vídeo, no hay ninguno en la lectora, o está protegido contra copia y a"
+                    " este sistema le falta lo necesario para leerlo."
+                ),
+            )
+            return
+        kind, titles = found
+        self._disc = (kind, device, titles)
+        if self.engine.disc_menus and kind == "dvd" and not discs.has_menu(device):
+            self._play_title(discs.main_title(titles)) if len(titles) == 1 else self._choose_title()
+        else:
+            self.show_disc_menu()
+
+    def show_disc_menu(self) -> None:
+        """El menú del propio disco, si el motor sabe mostrarlo; si no, la lista de sus títulos."""
+        if not self._disc:
+            return
+        kind, device, titles = self._disc
+        if self.engine.disc_menus:
+            self.player.play_tracks([self.library.track(discs.address(kind, device))])
+        elif len(titles) == 1:
+            self._play_title(0)
+        else:
+            self._choose_title()
+
+    def _choose_title(self) -> None:
+        _, device, titles = self._disc
+        dialog = DiscDialog(os.path.basename(device) or device, titles, self)
+        if dialog.exec() == DiscDialog.DialogCode.Accepted:
+            self._play_title(dialog.chosen)
+
+    def _play_title(self, index: int) -> None:
+        kind, device, titles = self._disc
+        tracks = []
+        for title in titles:
+            track = self.library.track(discs.address(kind, device, title["number"]))
+            tracks.append({**track, "duration": title["duration"]})
+        self.player.play_tracks(tracks, index)
+
+    def _on_disc_pointer(self, action: str, x: float, y: float) -> None:
+        if self.engine.disc_menu:
+            self.engine.navigate(action, *self.engine.picture_point(x, y))
+
+    # Enviar a la tele
+
+    def cast_to_tv(self) -> None:
+        track = self.player.current
+        if self._cast:
+            self._cast.raise_()
+            self._cast.activateWindow()
+            return
+        if not track or not self.player.active:
+            self.statusBar().showMessage(tr("Pon primero la canción o el vídeo que quieras enviar"), 6000)
+            return
+        if track.get("private") or is_url(track["path"]):
+            self.statusBar().showMessage(tr("Solo se pueden enviar archivos normales de este equipo"), 6000)
+            return
+        self.leave_fullscreen()
+        path = track["path"]
+        self._cast = CastDialog(path, track["title"], self.engine.position, self)
+        self._cast.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self._cast.started.connect(self.player.pause)
+        self._cast.ended.connect(lambda state, position: self._on_cast_ended(path, state, position))
+        self._cast.finished.connect(lambda _: setattr(self, "_cast", None))
+        self._cast.show()
+
+    def _on_cast_ended(self, path: str, state: str, position: float) -> None:
+        """Sigue aquí por donde iba en la tele."""
+        current = self.player.current
+        if state == "stopped" and self.player.active and current and current["path"] == path:
+            self.engine.seek(min(position, max(0, self.engine.duration - 1)))
+
+    # Bloqueo para niños
+
+    def lock_for_kids(self) -> None:
+        if self.kids.active:
+            return
+        dialog = PinDialog(parent=self)
+        if dialog.exec() != PinDialog.DialogCode.Accepted:
+            return
+        if self._video_visible() and not self.isFullScreen():
+            self.toggle_fullscreen()
+        if self.isFullScreen():
+            self.transport.hide()
+        self._hide_preview()
+        self.kids.lock(dialog.pin.text())
+
     def open_paths(self, arguments: list[str], enqueue: bool = False) -> None:
+        if len(arguments) == 1:
+            path = to_path(arguments[0])
+            if not is_url(path) and (path.lower().endswith(".iso") or discs.kind_of(path)):
+                self.open_disc(path)
+                return
         paths = []
         for argument in arguments:
             path = to_path(argument)
@@ -1212,6 +1758,7 @@ class MainWindow(QMainWindow):
         self.previews.forget()
         self._drag_origin = None
         self._show_info(track)
+        self._show_lyrics()
         self.model.set_playing(track["path"] if track else "")
         self._mark_queue()
         self.seek.setRange(0, int((track["duration"] if track else 0) * 1000))
@@ -1224,7 +1771,7 @@ class MainWindow(QMainWindow):
     def _show_info(self, track: dict | None) -> None:
         self._file_quality = read_quality(track["path"]) if track else (0, 0)
         cover = read_cover(track["path"]) if track else None
-        if track and not cover and self.online_covers:
+        if track and not cover and self.online_covers and not self.player.private_session:
             cover = covers.cached(self.cover_folder, track)
             if not cover and covers.should_fetch(self.cover_folder, track):
                 self._fetch_cover(track)
@@ -1237,7 +1784,7 @@ class MainWindow(QMainWindow):
         self.info.setText("\n".join(part for part in (track["title"], track["artist"]) if part))
         self.info.setToolTip(track["title"])
         self.thumb.setPixmap(cover_pixmap(cover, track["album"] or track["title"], 48))
-        self.setWindowTitle(f"{track['title']} – Plaython")
+        self.setWindowTitle("Plaython" if track.get("private") else f"{track['title']} – Plaython")
 
     def _show_surface(self, has_video: bool = False) -> None:
         """El vídeo si lo hay; si no, la carátula, con la visualización debajo si está encendida."""
@@ -1311,6 +1858,8 @@ class MainWindow(QMainWindow):
         if self.player.active and not self.seek.isSliderDown():
             self.seek.setValue(int(position * 1000))
             self._show_time(position)
+            if self.lyrics.isVisible():
+                self.lyrics.follow(position)
         # Si el archivo no declara su tasa, mpv tarda un momento en medirla.
         if self.quality_label.isVisible() and "kb/s" not in self.quality_label.text():
             self._show_sound_format()
@@ -1540,6 +2089,78 @@ class MainWindow(QMainWindow):
         if self._cover_wanted:
             self._fetch_cover(self._cover_wanted)
 
+    # Letras
+
+    def _show_lyrics(self) -> None:
+        track, lines = self.player.current, []
+        if track and track["kind"] == "audio" and self.lyrics_action.isChecked():
+            lines = lyrics.local(track["path"])
+            if not lines and self.online_lyrics and not self.player.private_session:
+                lines = lyrics.cached(self.lyrics_folder, track)
+                if not lines and lyrics.should_fetch(self.lyrics_folder, track):
+                    self._fetch_lyrics(track)
+        self.lyrics.set_lines(lines)
+        self._place_lyrics()
+
+    def _place_lyrics(self) -> None:
+        """Junto a la carátula, si hay letra y caben las dos."""
+        fits = self.pages.width() >= 480 and not self._floating
+        self.lyrics.setVisible(self.lyrics.count() > 0 and fits and not self.cover.isHidden())
+
+    def _fetch_lyrics(self, track: dict) -> None:
+        """Una búsqueda a la vez, como con las carátulas."""
+        if self._lyrics_thread and self._lyrics_thread.isRunning():
+            self._lyrics_wanted = track
+            return
+        self._lyrics_wanted = None
+        self._lyrics_thread = LyricsThread(self.lyrics_folder, track, self)
+        self._lyrics_thread.found.connect(self._on_lyrics_found)
+        self._lyrics_thread.finished.connect(self._on_lyrics_done)
+        self._lyrics_thread.start()
+
+    def _on_lyrics_found(self, path: str) -> None:
+        if self.player.current and self.player.current["path"] == path:
+            self._show_lyrics()
+
+    def _on_lyrics_done(self) -> None:
+        if self._lyrics_wanted:
+            self._fetch_lyrics(self._lyrics_wanted)
+
+    def set_lyrics(self, on: bool) -> None:
+        self.settings.setValue("lyrics", on)
+        self._show_lyrics()
+
+    def set_online_lyrics(self, on: bool) -> None:
+        self.online_lyrics = on
+        self.settings.setValue("online_lyrics", on)
+        self._show_lyrics()
+
+    # Salida de sonido y volumen parejo
+
+    def _fill_devices(self) -> None:
+        self.device_menu.clear()
+        chosen = self.settings.value("audio_device", "auto")
+        devices = [("auto", tr("La del sistema")), *self.engine.devices()]
+        if chosen not in [name for name, _ in devices]:
+            text = tr("{name} (no está conectada)").format(name=self.settings.value("audio_device_name", chosen))
+            devices.append((chosen, text))
+        group = QActionGroup(self.device_menu)
+        for name, text in devices:
+            action = self.device_menu.addAction(text.replace("&", "&&"))
+            action.setCheckable(True)
+            action.setChecked(name == chosen)
+            action.triggered.connect(lambda _=False, n=name, t=text: self.set_device(n, t))
+            group.addAction(action)
+
+    def set_device(self, name: str, text: str = "") -> None:
+        self.settings.setValue("audio_device", name)
+        self.settings.setValue("audio_device_name", text)
+        self.engine.set_device(name)
+
+    def set_leveling(self, mode: str) -> None:
+        self.settings.setValue("leveling", mode)
+        self.player.set_leveling(mode)
+
     def set_crossfade(self, seconds: int) -> None:
         self.player.crossfade = seconds
         self.settings.setValue("crossfade", seconds)
@@ -1592,6 +2213,33 @@ class MainWindow(QMainWindow):
         self._adjust.show()
         self._adjust.raise_()
 
+    def show_subtitle_style(self) -> None:
+        if not self._subtitle_look:
+            self._subtitle_look = SubtitleStyleDialog(self._subtitle_style, self)
+            self._subtitle_look.changed.connect(self._on_subtitle_style)
+        self._subtitle_look.show()
+        self._subtitle_look.raise_()
+
+    def _on_subtitle_style(self, style: dict) -> None:
+        self._subtitle_style = style
+        self.settings.setValue("subtitle_style", json.dumps(style))
+        self.engine.set_subtitle_style(mpv_style(style, self.engine.ass_override))
+
+    def search_subtitles(self) -> None:
+        track = self.player.current
+        if not track or is_url(track["path"]):
+            return
+        self.leave_fullscreen()
+        folder = os.path.join(os.path.dirname(self.library.filename), "subtitulos")
+        dialog = self._subtitle_search = SubtitleSearchDialog(track["path"], folder, self.settings, self)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.downloaded.connect(lambda path: self._on_subtitle(track["path"], path))
+        dialog.show()
+
+    def _on_subtitle(self, video: str, path: str) -> None:
+        if self.player.active and self.player.current and self.player.current["path"] == video:
+            self.engine.add_subtitle(path)
+
     def show_equalizer(self) -> None:
         if not self._equalizer:
             self._equalizer = EqualizerDialog(self._eq, self)
@@ -1623,6 +2271,9 @@ class MainWindow(QMainWindow):
             action.setChecked(not any(stream.get("selected") for stream in streams))
             menu.addSeparator()
             menu.addAction(tr("Cargar archivo…"), self.load_subtitle).setEnabled(self.player.active)
+            track = self.player.current
+            local = self.player.active and track["kind"] == "video" and not is_url(track["path"])
+            menu.addAction(tr("Buscar en internet…"), self.search_subtitles).setEnabled(local)
         elif not streams:
             menu.addAction(tr("Ninguna")).setEnabled(False)
 
@@ -1695,6 +2346,7 @@ class MainWindow(QMainWindow):
         left, right = (1, 1) if self.width() > 1400 else (2, 3)
         self._control_row.setStretch(0, left)
         self._control_row.setStretch(self._control_row.count() - 1, right)
+        self._place_lyrics()
 
     def toggle_mini(self) -> None:
         self.leave_fullscreen()
@@ -1743,6 +2395,7 @@ class MainWindow(QMainWindow):
             corner = self.screen().availableGeometry().bottomRight()
             self.move(corner.x() - self.frameGeometry().width() - 24, corner.y() - self.frameGeometry().height() - 24)
         self._stay_on_top(True)
+        self._place_lyrics()
         self._hide_timer.start()
 
     def _not_floating(self) -> tuple[QWidget, ...]:
@@ -1799,6 +2452,16 @@ class MainWindow(QMainWindow):
         self.activateWindow()
 
     def eventFilter(self, watched, event) -> bool:
+        if event.type() == QEvent.Type.Resize and watched is self.music_page:
+            self._place_lyrics()
+        if event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress) and self.engine.disc_menu:
+            if self._video_visible() and self.isActiveWindow() and event.key() in DISC_KEYS:
+                if event.type() == QEvent.Type.KeyPress and watched.isWidgetType():
+                    self.engine.navigate(DISC_KEYS[event.key()])
+                event.accept()
+                return watched.isWidgetType()
+        if self.kids.active:
+            return super().eventFilter(watched, event)
         if event.type() == QEvent.Type.MouseMove and (self.isFullScreen() or self._floating):
             self.transport.show()
             self.unsetCursor()
@@ -1959,6 +2622,7 @@ class MainWindow(QMainWindow):
             "",
             tr("Funciona gracias a {projects}.").format(projects="mpv, FFmpeg, Qt, PySide6, python-mpv, mutagen"),
             tr("Carátulas de internet: {projects}.").format(projects="MusicBrainz, Cover Art Archive"),
+            tr("Letras: {lyrics}. Subtítulos: {subtitles}.").format(lyrics="LRCLIB", subtitles="OpenSubtitles"),
             link(CREDITS, tr("Créditos y licencias")),
             "",
             "<small>"
@@ -1985,6 +2649,7 @@ class MainWindow(QMainWindow):
 
     def restore_session(self) -> None:
         session = json.loads(self.settings.value("session", "{}"))
+        session["paths"] = [path for path in session.get("paths", ()) if not path.startswith(f"{SCHEME}://")]
         if session.get("paths"):
             tracks = [self.library.track(path) for path in session["paths"]]
             self.player.restore(tracks, session["index"], session["position"])
@@ -2000,13 +2665,20 @@ class MainWindow(QMainWindow):
         settings.setValue("volume", self.volume.value())
         settings.setValue("repeat", queue.repeat)
         settings.setValue("shuffle", queue.shuffle)
-        session = {
-            "paths": [track["path"] for track in queue.items],
-            "index": queue.index,
-            "position": self.engine.position,
-        }
+        session = self._session_before if self.player.private_session else self._session()
         settings.setValue("session", json.dumps(session))
         settings.sync()
+
+    def _session(self) -> dict:
+        """Lo que se recupera al volver a abrir. Ni lo privado ni los discos, que pueden no estar."""
+        queue = self.player.queue
+        kept = [i for i, t in enumerate(queue.items) if not t.get("private") and not discs.is_disc(t["path"])]
+        here = queue.index in kept
+        return {
+            "paths": [queue.items[index]["path"] for index in kept],
+            "index": kept.index(queue.index) if here else 0,
+            "position": self.engine.position if here else 0,
+        }
 
     def closeEvent(self, event) -> None:
         if self.engine.closed:
@@ -2021,6 +2693,19 @@ class MainWindow(QMainWindow):
             self._cover_thread.found.disconnect()
             self._cover_thread.finished.disconnect()
             self._cover_thread.wait()
+        if self._cast:
+            self._cast.close()
+        if self._vault_thread:
+            self._vault_thread.requestInterruption()
+            self._vault_thread.wait()
+        if self._disc_thread:
+            self._disc_thread.read.disconnect()
+            self._disc_thread.wait()
+        if self._lyrics_thread:
+            self._lyrics_wanted = None
+            self._lyrics_thread.found.disconnect()
+            self._lyrics_thread.finished.disconnect()
+            self._lyrics_thread.wait()
         if self._update_thread:
             self._update_thread.checked.disconnect()
             self._update_thread.wait()
@@ -2031,6 +2716,8 @@ class MainWindow(QMainWindow):
         self.desktop.inhibit(False)
         for video in (*self.videos, self.visual):
             video.release()
+        self.player.leveler.close()
         self.engine.close()
+        self.vault.close()
         self.library.close()
         super().closeEvent(event)
