@@ -441,7 +441,7 @@ class MainWindow(QMainWindow):
         self.mute_button = tool_button("volume", tr("Silenciar"))
         self.volume = ClickSlider(tip=lambda value: f"{value} %", snap=100)
         self.volume.setRange(0, VOLUME_MAX)
-        self.volume.setMinimumWidth(72)  # cede sitio para que la ventana quepa en media pantalla
+        self.volume.setMinimumWidth(64)  # cede sitio para que la ventana quepa en media pantalla
         self.volume.setMaximumWidth(130)
         self.volume.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.volume.setAccessibleName(tr("Volumen"))
@@ -471,6 +471,7 @@ class MainWindow(QMainWindow):
         side.addLayout(texts, 1)
         side = QHBoxLayout(right)
         side.setContentsMargins(0, 0, 0, 0)
+        side.setSpacing(3)  # son muchos botones: con letras anchas no cabían en media pantalla
         side.addStretch()
         for widget in (
             self.mute_button,
