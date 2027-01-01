@@ -5,8 +5,11 @@ from PySide6.QtCore import QObject, Signal
 from .engine import Engine
 from .i18n import tr
 from .library import Library
-from .media import is_url
+from .media import format_time, is_url
 from .playqueue import REPEAT_ONE, PlayQueue
+
+RESUME_FROM = 10  # antes de este segundo no vale la pena recordarlo
+RESUME_MINIMUM = 60  # los vídeos más cortos empiezan siempre de cero
 
 
 class Player(QObject):
@@ -15,6 +18,7 @@ class Player(QObject):
     queue_changed = Signal()
     slept = Signal()  # se paró al acabar la pista, como se pidió
     message = Signal(str)
+    resumed = Signal(str)  # aviso de que un vídeo sigue donde se dejó
 
     def __init__(self, engine: Engine, library: Library, parent=None):
         super().__init__(parent)
@@ -24,6 +28,10 @@ class Player(QObject):
         self.visualization = ""
         self.active = False  # hay una pista cargada en el motor
         self.stop_after_current = False
+        self.resume = True  # seguir cada vídeo donde se dejó
+        self._watching: tuple[str, float] | None = None  # vídeo abierto y por dónde va
+        self._watched_duration = 0.0
+        self._saved_at = 0.0
         self.crossfade = 0  # segundos de fundido; con 0 las pistas se enlazan sin pausa
         self._ready = False  # la pista actual ya está abierta
         self._failures = 0
@@ -114,6 +122,8 @@ class Player(QObject):
             self.engine.set_paused(True)
 
     def stop(self) -> None:
+        self.save_position()
+        self._watching = None
         self.active = self._ready = False
         self.engine.stop()
         self.engine.visualizer.hide()
@@ -173,18 +183,50 @@ class Player(QObject):
         self.queue.next(auto=True)
         self._load(fade=remaining)
 
+    def save_position(self) -> None:
+        """Anota por dónde va el vídeo; si está empezando o acabando, lo olvida."""
+        if not self._watching or not self.resume:
+            return
+        path, position = self._watching
+        duration = self._watched_duration
+        ending = duration - position < min(90, duration * 0.05)
+        keep = duration >= RESUME_MINIMUM and position >= RESUME_FROM and not ending
+        self.library.set_position(path, position if keep else 0)
+        self._saved_at = position
+
+    def set_resume(self, enabled: bool) -> None:
+        self.resume = enabled
+        if not enabled:
+            self.library.forget_positions()
+
+    def _resume_point(self) -> float:
+        track = self.current
+        if not self.resume or track["kind"] != "video" or is_url(track["path"]):
+            return 0
+        position = self.library.position(track["path"])
+        if track["duration"] and position >= track["duration"]:
+            return 0  # cambiaron el archivo por otro más corto
+        return position
+
     def _can_visualize(self) -> bool:
         track = self.current
         return bool(track) and track["kind"] == "audio" and not is_url(track["path"])
 
     def _load(self, start: float = 0, paused: bool = False, fade: float = 0) -> None:
+        self.save_position()
+        self._watching = None
         self.active = True
         self._ready = self._counted = False
+        resumed = 0 if start or fade else self._resume_point()
+        start = start or resumed
         if fade:
             self.engine.begin_fade(fade)
         # La ventana prepara la superficie de vídeo antes de cargar el archivo.
         self.track_changed.emit(self.current)
         self.engine.load(self.current["path"], start, paused, fading=bool(fade))
+        if resumed:
+            text = tr("Sigue en {time}. Con «Anterior» vuelve al principio.")
+            self.resumed.emit(text.format(time=format_time(resumed)))
         self._show_visualization()
         self.state_changed.emit()
 
@@ -200,7 +242,17 @@ class Player(QObject):
         if self.active and not self._counted and duration and position > duration / 2:
             self._count_play()
         if self.active:
+            self._follow_video(position)
             self._maybe_crossfade(position)
+
+    def _follow_video(self, position: float) -> None:
+        track = self.current
+        if not self._ready or not track or track["kind"] != "video" or is_url(track["path"]):
+            return
+        self._watching = (track["path"], position)
+        self._watched_duration = self.engine.duration
+        if abs(position - self._saved_at) >= 10:  # por si el equipo se apaga de golpe
+            self.save_position()
 
     def _count_play(self) -> None:
         self._counted = True
@@ -214,6 +266,9 @@ class Player(QObject):
     def _on_finished(self) -> None:
         if not self.active:
             return
+        if self._watching:  # visto entero: la próxima vez, desde el principio
+            self.library.set_position(self._watching[0], 0)
+            self._watching = None
         if not self._counted:  # pistas tan cortas que no llegaron a avisar de la mitad
             self._count_play()
         if self.stop_after_current:

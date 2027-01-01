@@ -97,7 +97,8 @@ played, M3U playlists and a tag editor for one track or a hundred. If the cover 
 decoded or sent straight to the receiver. Under the title you can see the format, quality, bitrate and channels.
 
 **Video.** MP4, MKV, AVI, WebM, MOV, WMV and more, with hardware acceleration. Subtitles, audio tracks, chapters, picture
-settings, frame stepping and screenshots.
+settings, frame stepping and screenshots. Each video resumes where you left off, the time bar shows a thumbnail of the
+scene, and the floating window stays on top while you do something else. Volume goes up to 200%.
 
 **Your way.** Nine themes, light and dark, that combine with eight colors (**View → Theme** and **View → Color**). Five
 visualizations, compact mode and full screen. Speed from 0.5× to 2×, A-B loop, sleep timer and media keys. Open it and
@@ -134,6 +135,9 @@ plaython song.mp3 ~/Videos        # files, folders, M3U playlists or URLs
 | `Ctrl+2` | Show the current song |
 | `Ctrl+I` | Picture, subtitles and sync |
 | `Ctrl+3` | Compact mode |
+| `Ctrl+4` | Floating window |
+| Wheel over the video | Volume |
+| Drag over the video | Skip forward or back |
 | `Ctrl+F` | Search |
 
 ## Equalizer, surround and Dolby

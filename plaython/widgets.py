@@ -2,10 +2,10 @@
 
 import mpv
 from PySide6.QtCore import QAbstractTableModel, QByteArray, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QIcon, QLinearGradient, QOpenGLContext, QPainter, QPixmap
+from PySide6.QtGui import QColor, QFont, QIcon, QImage, QLinearGradient, QOpenGLContext, QPainter, QPixmap
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QLabel, QSlider, QStyle, QStyleOptionSlider, QToolButton, QWidget
+from PySide6.QtWidgets import QFrame, QLabel, QSlider, QStyle, QStyleOptionSlider, QToolButton, QVBoxLayout, QWidget
 
 from .i18n import N_, tr
 from .library import matches
@@ -25,6 +25,7 @@ QTreeWidget, QListWidget, QTableView { background: @panel; border: none; outline
 QTreeWidget::item { padding: 5px 2px; }
 QLabel#memory { background: transparent; color: @muted; font-size: 8pt; padding: 0 10px; }
 QLabel#version { background: @panel; color: @muted; font-size: 8pt; padding: 4px 10px 6px; }
+QFrame#preview { background: @base; border: 1px solid @line; border-radius: 6px; }
 QLabel#sound { color: @accent; border: 1px solid @accent; border-radius: 4px; font-size: 7pt; padding: 0 4px; }
 QLabel#quality { color: @muted; font-size: 7pt; }
 QLabel#eqvalue { font-size: 7.5pt; }
@@ -51,6 +52,7 @@ QToolButton#sound::menu-indicator { image: none; width: 0; }
 QSplitter::handle { background: @frame; }
 QSlider::groove:horizontal { height: 5px; background: @line; border-radius: 2px; }
 QSlider::sub-page:horizontal { background: @accent; border-radius: 2px; }
+QSlider[boosted="true"]::sub-page:horizontal { background: #e5a036; }
 QSlider::handle:horizontal { width: 13px; margin: -4px 0; border-radius: 6px; background: @knob; }
 QSlider::groove:vertical { width: 5px; background: @line; border-radius: 2px; }
 QSlider::add-page:vertical { background: @accent; border-radius: 2px; }
@@ -270,7 +272,8 @@ _SHAPES = {
     '<circle cx="5" cy="15" r="3"/><circle cx="12" cy="8" r="3"/><circle cx="19" cy="13" r="3"/>',
     "visualization": '<path d="M2 11h2v2H2zM6 8h2v8H6zM10 4h2v16h-2zM14 7h2v10h-2zM18 10h2v4h-2z"/>',
     "queue": '<path d="M3 5h18v2H3zM3 11h11v2H3zM3 17h11v2H3zM17 11l5 4-5 4z"/>',
-    "mini": '<path d="M3 5h18v14H3z" fill="none" stroke="C" stroke-width="2"/><path d="M11 12h8v5h-8z"/>',
+    "mini": '<path d="M3 8h18v8H3z" fill="none" stroke="C" stroke-width="2"/><path d="M6 10v4l3-2zM11 11h7v2h-7z"/>',
+    "float": '<path d="M3 5h18v14H3z" fill="none" stroke="C" stroke-width="2"/><path d="M11 12h8v5h-8z"/>',
     "forward": '<path d="M10 5l7 7-7 7" fill="none" stroke="C" stroke-width="2.5"/>',
     "expand": '<path d="M7 10l5-5 5 5M7 14l5 5 5-5" fill="none" stroke="C" stroke-width="2"/>',
     "back": '<path d="M14 5l-7 7 7 7" fill="none" stroke="C" stroke-width="2.5"/>',
@@ -367,7 +370,9 @@ class VideoWidget(QOpenGLWidget):
     """Superficie donde mpv dibuja los vídeos y las visualizaciones."""
 
     double_clicked = Signal()
-    clicked = Signal()
+    wheel_turned = Signal(int)  # muescas: positivo hacia arriba
+    dragged = Signal(float)  # fracción del ancho recorrida desde donde se pulsó
+    drag_ended = Signal()
     _frame_ready = Signal()
 
     def __init__(self, player: mpv.MPV, parent=None):
@@ -376,6 +381,9 @@ class VideoWidget(QOpenGLWidget):
         self._context = None
         self._get_address = mpv.MpvGlGetProcAddressFn(self._proc_address)
         self._frame_ready.connect(self.update)
+        self._pressed = None
+        self._dragging = False
+        self._wheel = 0
         self.setMouseTracking(True)
         self.setMinimumSize(160, 90)
 
@@ -418,9 +426,34 @@ class VideoWidget(QOpenGLWidget):
     def mouseDoubleClickEvent(self, event) -> None:
         self.double_clicked.emit()
 
+    def wheelEvent(self, event) -> None:
+        self._wheel += event.angleDelta().y()  # un panel táctil avisa de a poco
+        steps = int(self._wheel / 120)
+        if steps:
+            self._wheel -= steps * 120
+            self.wheel_turned.emit(steps)
+        event.accept()
+
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
-            self.clicked.emit()
+            self._pressed = event.position()
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._pressed is None:
+            return
+        offset = event.position() - self._pressed
+        if not self._dragging:
+            # Un margen, para que un clic con el pulso movido no salte
+            self._dragging = abs(offset.x()) > 12 and abs(offset.x()) > abs(offset.y())
+        if self._dragging:
+            self.dragged.emit(offset.x() / max(1, self.width()))
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._pressed = None
+            if self._dragging:
+                self._dragging = False
+                self.drag_ended.emit()
 
 
 class ClickLabel(QLabel):
@@ -491,10 +524,16 @@ class CoverWidget(QWidget):
 
 
 class ClickSlider(QSlider):
-    """Barra que salta al punto donde se hace clic."""
+    """Barra que salta al punto donde se hace clic. Con snap, se engancha a ese valor."""
 
-    def __init__(self, parent=None):
+    hovered = Signal(int, int)  # valor y posición horizontal del ratón
+    unhovered = Signal()
+
+    def __init__(self, tip=lambda value: format_time(value / 1000), snap: int | None = None, parent=None):
         super().__init__(Qt.Orientation.Horizontal, parent)
+        self.tip = tip
+        self._snap = snap
+        self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
     def value_at(self, x: float) -> int:
@@ -504,7 +543,10 @@ class ClickSlider(QSlider):
             QStyle.ComplexControl.CC_Slider, option, QStyle.SubControl.SC_SliderHandle, self
         )
         span = self.width() - handle.width()
-        return QStyle.sliderValueFromPosition(self.minimum(), self.maximum(), round(x - handle.width() / 2), span)
+        value = QStyle.sliderValueFromPosition(self.minimum(), self.maximum(), round(x - handle.width() / 2), span)
+        if self._snap is not None and abs(value - self._snap) <= (self.maximum() - self.minimum()) * 0.04:
+            return self._snap
+        return value
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
@@ -514,11 +556,47 @@ class ClickSlider(QSlider):
     def mouseMoveEvent(self, event) -> None:
         if self.isSliderDown():
             self.setSliderPosition(self.value_at(event.position().x()))
-        else:
-            self.setToolTip(format_time(self.value_at(event.position().x()) / 1000))
+        value = self.value_at(event.position().x())
+        self.setToolTip(self.tip(value))
+        self.hovered.emit(value, round(event.position().x()))
+
+    def leaveEvent(self, event) -> None:
+        super().leaveEvent(event)
+        self.unhovered.emit()
 
     def mouseReleaseEvent(self, event) -> None:
         self.setSliderDown(False)
+
+
+class PreviewBox(QFrame):
+    """Recuadro sobre la barra de tiempo, con la imagen de ese momento y su tiempo."""
+
+    def __init__(self, parent):
+        super().__init__(parent, objectName="preview")
+        self._image = QLabel()
+        self._time = QLabel()
+        self._time.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(3, 3, 3, 3)
+        layout.setSpacing(2)
+        layout.addWidget(self._image)
+        layout.addWidget(self._time)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.clear()
+        self.hide()
+
+    def set_time(self, text: str) -> None:
+        self._time.setText(text)
+
+    def set_image(self, image: QImage) -> None:
+        pixmap = QPixmap.fromImage(image)
+        pixmap.setDevicePixelRatio(2)
+        self._image.setPixmap(pixmap)
+        self._image.show()
+
+    def clear(self) -> None:
+        self._image.clear()
+        self._image.hide()
 
 
 class TrackModel(QAbstractTableModel):

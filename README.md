@@ -101,7 +101,8 @@ entre pistas, o con fundido de 2 a 12 segundos. La cola se ordena arrastrando.
 decodificados o directos al receptor. Bajo el título se ven el formato, la calidad, el bitrate y los canales de cada pista.
 
 **Vídeo.** MP4, MKV, AVI, WebM, MOV, WMV y más, con aceleración por hardware. Subtítulos, pistas de audio, capítulos,
-ajustes de imagen, avance por fotogramas y capturas.
+ajustes de imagen, avance por fotogramas y capturas. Cada vídeo sigue donde lo dejaste, la barra de tiempo muestra una
+miniatura de la escena, y la ventana flotante se queda encima mientras haces otra cosa. El volumen llega al 200 %.
 
 **A tu manera.** Nueve temas, claros y oscuros, que se combinan con ocho colores (**Ver → Tema** y **Ver → Color**).
 Cinco visualizaciones, modo compacto y pantalla completa. Velocidad de 0,5× a 2×, repetición de un tramo A-B, apagado
@@ -145,6 +146,9 @@ plaython cancion.mp3 ~/Vídeos     # archivos, carpetas, listas M3U o URL
 | `Ctrl+2` | La canción en primer plano; también con un clic en la carátula pequeña |
 | `Ctrl+I` | Imagen, subtítulos y sincronía |
 | `Ctrl+3` | Modo compacto |
+| `Ctrl+4` | Ventana flotante |
+| Rueda sobre el vídeo | Volumen |
+| Arrastrar sobre el vídeo | Avanzar o retroceder |
 | `Ctrl+F` | Buscar |
 
 Para abrir una canción o un vídeo desde el gestor de archivos: clic derecho → **Abrir con… → Plaython**. Si quieres
