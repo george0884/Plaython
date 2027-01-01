@@ -212,6 +212,7 @@ class MainWindow(QMainWindow):
         self._muted = False
         self._mini = False
         self._normal_geometry = None
+        self._remaining = settings.value("remaining", "")  # qué tiempo muestra lo que falta: elapsed, total o ninguno
         self._eq = equalizer.read(settings.value("equalizer", ""))
 
         self.setWindowTitle("Plaython")
@@ -395,7 +396,9 @@ class MainWindow(QMainWindow):
 
     def _build_transport(self) -> QWidget:
         self.transport = QWidget()
-        self.elapsed, self.total = QLabel("0:00"), QLabel("0:00")
+        # Como en YouTube: al tocar un tiempo cambia por lo que falta
+        self.elapsed = ClickLabel(tr("Tiempo transcurrido: toca para ver lo que falta"))
+        self.total = ClickLabel(tr("Duración: toca para ver lo que falta"))
         self.seek = ClickSlider()
         self.seek.setRange(0, 0)
         self.seek.setAccessibleName(tr("Posición"))
@@ -690,7 +693,9 @@ class MainWindow(QMainWindow):
         self.mini_button.clicked.connect(self.toggle_mini)
         self.fullscreen_button.clicked.connect(self.toggle_fullscreen)
         self.seek.sliderReleased.connect(lambda: self.engine.seek(self.seek.value() / 1000))
-        self.seek.sliderMoved.connect(lambda v: self.elapsed.setText(format_time(v / 1000)))
+        self.seek.sliderMoved.connect(lambda v: self._show_time(v / 1000))
+        self.elapsed.clicked.connect(lambda: self._toggle_remaining("elapsed"))
+        self.total.clicked.connect(lambda: self._toggle_remaining("total"))
 
         self.engine.position_changed.connect(self._on_position)
         self.engine.duration_changed.connect(self._on_duration)
@@ -1177,8 +1182,7 @@ class MainWindow(QMainWindow):
         self._mark_queue()
         self.seek.setRange(0, int((track["duration"] if track else 0) * 1000))
         self.seek.setValue(0)
-        self.elapsed.setText("0:00")
-        self.total.setText(format_time(track["duration"] if track else 0))
+        self._show_time(0)
         self._show_surface()
         if track and track["kind"] == "video" and self.player.active:
             self.show_now_playing()
@@ -1229,7 +1233,7 @@ class MainWindow(QMainWindow):
         self.play_button.setToolTip(tr("Pausa") if playing else tr("Reproducir"))
         if not self.player.active:
             self.seek.setValue(0)
-            self.elapsed.setText("0:00")
+            self._show_time(0)
             self._show_surface()
             self._show_sound_format()
 
@@ -1272,7 +1276,7 @@ class MainWindow(QMainWindow):
     def _on_position(self, position: float) -> None:
         if self.player.active and not self.seek.isSliderDown():
             self.seek.setValue(int(position * 1000))
-            self.elapsed.setText(format_time(position))
+            self._show_time(position)
         # Si el archivo no declara su tasa, mpv tarda un momento en medirla.
         if self.quality_label.isVisible() and "kb/s" not in self.quality_label.text():
             self._show_sound_format()
@@ -1280,7 +1284,19 @@ class MainWindow(QMainWindow):
     def _on_duration(self, duration: float) -> None:
         if self.player.active:
             self.seek.setRange(0, int(duration * 1000))
-            self.total.setText(format_time(duration))
+            self._show_time(self.seek.value() / 1000)
+
+    def _show_time(self, position: float) -> None:
+        """Transcurrido y duración; el que se tocó muestra en su lugar lo que falta, en negativo."""
+        duration = self.seek.maximum() // 1000
+        remaining = f"−{format_time(duration - int(position))}" if duration else ""
+        self.elapsed.setText(remaining if remaining and self._remaining == "elapsed" else format_time(position))
+        self.total.setText(remaining if remaining and self._remaining == "total" else format_time(duration))
+
+    def _toggle_remaining(self, side: str) -> None:
+        self._remaining = "" if self._remaining == side else side
+        self.settings.setValue("remaining", self._remaining)
+        self._show_time(self.seek.value() / 1000)
 
     def skip(self, seconds: int) -> None:
         self.engine.seek(self.engine.position + seconds)

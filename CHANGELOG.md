@@ -2,6 +2,10 @@
 
 Las versiones de **Plaython**. Los números siguen [Versionado Semántico](https://semver.org/lang/es/).
 
+## Sin publicar
+
+- Al tocar un tiempo de la barra de reproducción, cambia por lo que falta, como en YouTube. Otro toque lo devuelve.
+
 ## [0.10.0] — 2027-01-01
 
 - **Plaython en inglés.** Se abre en el idioma del sistema: en español si lo es, y si no, en inglés. Se puede elegir en

@@ -409,6 +409,28 @@ def test_visualizations_keep_up_after_seeking_far(make_window, tmp_path):
         assert time.monotonic() - started < 5, name
 
 
+def test_touching_a_time_shows_what_is_left(make_window, tmp_path):
+    def touch(label):
+        QTest.mouseClick(label, Qt.MouseButton.LeftButton)
+        return window.elapsed.text(), window.total.text()
+
+    window = make_window()
+    assert touch(window.total) == ("0:00", "0:00")  # sin nada abierto no hay resta
+    touch(window.total)
+    window.open_paths([make_wav(tmp_path / "larga.wav", seconds=240)])
+    wait_for(lambda: window.engine.position > 0)
+    window.player.toggle()
+    window.engine.seek(69.5)
+    wait_for(lambda: window.elapsed.text() == "1:09")
+    assert window.total.text() == "4:00"
+    assert touch(window.elapsed) == ("−2:51", "4:00")
+    assert touch(window.total) == ("1:09", "−2:51")
+    window._show_time(100)  # también al arrastrar la barra
+    assert (window.elapsed.text(), window.total.text()) == ("1:40", "−2:20")
+    assert make_window()._remaining == "total"
+    assert touch(window.total) == ("1:09", "4:00")
+
+
 def test_version_is_shown(make_window):
     from plaython import __version__
 

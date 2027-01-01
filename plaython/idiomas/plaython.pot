@@ -589,6 +589,14 @@ msgid "Ampliar la visualización"
 msgstr ""
 
 #: plaython/mainwindow.py
+msgid "Tiempo transcurrido: toca para ver lo que falta"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Duración: toca para ver lo que falta"
+msgstr ""
+
+#: plaython/mainwindow.py
 msgid "Posición"
 msgstr ""
 
