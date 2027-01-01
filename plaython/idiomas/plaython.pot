@@ -659,6 +659,10 @@ msgid "Mostrar la cola"
 msgstr ""
 
 #: plaython/mainwindow.py plaython/mainwindow.py
+msgid "Ventana flotante (Ctrl+4)"
+msgstr ""
+
+#: plaython/mainwindow.py plaython/mainwindow.py
 msgid "Modo compacto"
 msgstr ""
 
@@ -805,6 +809,10 @@ msgid "Desentrelazar"
 msgstr ""
 
 #: plaython/mainwindow.py
+msgid "Seguir cada vídeo donde lo dejaste"
+msgstr ""
+
+#: plaython/mainwindow.py
 msgid "Fotograma anterior"
 msgstr ""
 
@@ -874,6 +882,10 @@ msgstr ""
 
 #: plaython/mainwindow.py
 msgid "Cola"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Ventana flotante"
 msgstr ""
 
 #: plaython/mainwindow.py
@@ -1102,6 +1114,11 @@ msgid "No suena nada"
 msgstr ""
 
 #: plaython/mainwindow.py
+#, python-brace-format
+msgid "Volumen: {percent} %"
+msgstr ""
+
+#: plaython/mainwindow.py
 msgid "esta pista"
 msgstr ""
 
@@ -1169,6 +1186,14 @@ msgstr ""
 
 #: plaython/mainwindow.py
 msgid "No hay ninguna imagen que capturar"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Volver a la ventana completa (Esc)"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Para dejarla siempre encima, usa el menú de la ventana (Alt+Espacio)"
 msgstr ""
 
 #: plaython/mainwindow.py
@@ -1285,6 +1310,11 @@ msgstr ""
 
 #: plaython/media.py plaython/media.py
 msgid "Este formato no admite etiquetas"
+msgstr ""
+
+#: plaython/player.py
+#, python-brace-format
+msgid "Sigue en {time}. Con «Anterior» vuelve al principio."
 msgstr ""
 
 #: plaython/player.py

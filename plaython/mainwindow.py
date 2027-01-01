@@ -8,8 +8,8 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QKeySequence
+from PySide6.QtCore import QElapsedTimer, QEvent, QPoint, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QImage, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -57,6 +57,7 @@ from .media import (
 from .player import Player
 from .playlists import read_m3u, write_m3u
 from .playqueue import REPEAT_ALL, REPEAT_OFF, REPEAT_ONE
+from .previews import Previews
 from .widgets import (
     ACCENTS,
     LIGHT_THEMES,
@@ -64,6 +65,7 @@ from .widgets import (
     ClickLabel,
     ClickSlider,
     CoverWidget,
+    PreviewBox,
     TrackModel,
     VideoWidget,
     color_icon,
@@ -121,6 +123,7 @@ PRIVACY_UPDATES = N_("""<li><b>Versiones nuevas:</b> pregunta a GitHub, una vez 
 <b>Ayuda → Avisar de versiones nuevas</b>.</li>
 """)
 CODEC_FAMILY_NAMES = {"dolby": "Dolby", "dts": "DTS"}
+VOLUME_MAX = 200
 CROSSFADES = (0, 2, 4, 6, 8, 12)
 SLEEP = {
     N_("No"): 0,
@@ -211,7 +214,12 @@ class MainWindow(QMainWindow):
         self._pending_covers: list[tuple[QListWidgetItem, dict]] = []
         self._muted = False
         self._mini = False
+        self._floating = False
         self._normal_geometry = None
+        self._drag_origin: float | None = None  # segundo en el que se empezó a arrastrar el vídeo
+        self._drag_target = 0.0
+        self._drag_clock = QElapsedTimer()
+        self.previews = Previews(self)
         self._remaining = settings.value("remaining", "")  # qué tiempo muestra lo que falta: elapsed, total o ninguno
         self._eq = equalizer.read(settings.value("equalizer", ""))
 
@@ -359,6 +367,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.splitter, 1)
         layout.addWidget(self._build_transport())
         self.setCentralWidget(central)
+        self.preview = PreviewBox(self)
 
     def _build_music_page(self) -> QWidget:
         """La carátula y, si está encendida, la visualización debajo con sus controles."""
@@ -396,7 +405,7 @@ class MainWindow(QMainWindow):
 
     def _build_transport(self) -> QWidget:
         self.transport = QWidget()
-        # Como en YouTube: al tocar un tiempo cambia por lo que falta
+        # Al tocar un tiempo, cambia por lo que falta
         self.elapsed = ClickLabel(tr("Tiempo transcurrido: toca para ver lo que falta"))
         self.total = ClickLabel(tr("Duración: toca para ver lo que falta"))
         self.seek = ClickSlider()
@@ -413,6 +422,8 @@ class MainWindow(QMainWindow):
         self.info = QLabel()
         self.info.setTextFormat(Qt.TextFormat.PlainText)
         self.info.setMinimumWidth(60)
+        # Sin esto, en un vídeo sin sonido la carátula y el título quedaban en el medio
+        self.info.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.sound_label = QLabel(objectName="sound")
         self.sound_label.setToolTip(tr("Canales de sonido que trae la pista"))
         self.sound_label.hide()
@@ -428,10 +439,10 @@ class MainWindow(QMainWindow):
         self.next_button = tool_button("next", tr("Siguiente"), 24)
         self.repeat_button = tool_button("repeat", tr("Repetir: no"))
         self.mute_button = tool_button("volume", tr("Silenciar"))
-        self.volume = ClickSlider()
-        self.volume.setRange(0, 100)
-        self.volume.setMinimumWidth(60)  # cede sitio para que la ventana quepa en media pantalla
-        self.volume.setMaximumWidth(100)
+        self.volume = ClickSlider(tip=lambda value: f"{value} %", snap=100)
+        self.volume.setRange(0, VOLUME_MAX)
+        self.volume.setMinimumWidth(72)  # cede sitio para que la ventana quepa en media pantalla
+        self.volume.setMaximumWidth(130)
         self.volume.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.volume.setAccessibleName(tr("Volumen"))
         self.equalizer_button = sound_button("EQ", tr("Ecualizador (Ctrl+E)"))
@@ -439,6 +450,7 @@ class MainWindow(QMainWindow):
         self.codec_buttons = {family: sound_button(name, name) for family, name in CODEC_FAMILY_NAMES.items()}
         self.visualization_button = tool_button("visualization", tr("Mostrar la visualización"))
         self.queue_button = tool_button("queue", tr("Mostrar la cola"))
+        self.float_button = tool_button("float", tr("Ventana flotante (Ctrl+4)"))
         self.mini_button = tool_button("mini", tr("Modo compacto"))
         self.fullscreen_button = tool_button("fullscreen", tr("Pantalla completa"))
 
@@ -468,11 +480,12 @@ class MainWindow(QMainWindow):
             *self.codec_buttons.values(),
             self.visualization_button,
             self.queue_button,
+            self.float_button,
             self.mini_button,
             self.fullscreen_button,
         ):
             side.addWidget(widget, 1 if widget is self.volume else 0)
-        self._controls = right
+        self._controls, self._track_info = right, left
         self._control_row = row = QHBoxLayout()
         row.addWidget(left, 1)
         for widget in (
@@ -594,6 +607,11 @@ class MainWindow(QMainWindow):
         self._action(
             menu, tr("Desentrelazar"), lambda on: self.engine.set_option("deinterlace", on), "D", checkable=True
         )
+        self.resume_action = self._action(
+            menu, tr("Seguir cada vídeo donde lo dejaste"), self.set_resume, checkable=True
+        )
+        self.resume_action.setChecked(self.settings.value("resume", True, type=bool))
+        self.player.resume = self.resume_action.isChecked()
         self._action(menu, tr("Fotograma anterior"), lambda: self.engine.frame_step(True), ",")
         self._action(menu, tr("Fotograma siguiente"), self.engine.frame_step, ".")
         self._action(menu, tr("Capturar imagen"), self.take_screenshot, "Ctrl+P")
@@ -633,10 +651,11 @@ class MainWindow(QMainWindow):
         self.queue_action = self._action(menu, tr("Cola"), self.queue_panel.setVisible, "Ctrl+L", checkable=True)
         self.queue_action.setChecked(True)
         self._action(menu, tr("Modo compacto"), self.toggle_mini, "Ctrl+3")
+        self._action(menu, tr("Ventana flotante"), self.toggle_floating, "Ctrl+4")
         self._action(menu, tr("Pantalla completa"), self.toggle_fullscreen, "F11; F")
         leave = QAction(self)
         leave.setShortcut(QKeySequence("Esc"))
-        leave.triggered.connect(self.leave_fullscreen)
+        leave.triggered.connect(self._on_escape)
         self.addAction(leave)
 
         menu = bar.addMenu(tr("A&yuda"))
@@ -672,8 +691,12 @@ class MainWindow(QMainWindow):
         self.queue_list.customContextMenuRequested.connect(self._queue_menu)
         self.queue_list.model().rowsMoved.connect(self._on_queue_moved)
         for video in (*self.videos, self.visual):
-            video.double_clicked.connect(self.toggle_fullscreen)
-        self.cover.double_clicked.connect(self.toggle_fullscreen)
+            video.double_clicked.connect(self._on_double_click)
+        for video in self.videos:
+            video.wheel_turned.connect(lambda steps: self.set_volume(self.volume.value() + 5 * steps))
+            video.dragged.connect(self._on_video_drag)
+            video.drag_ended.connect(self._on_video_drag_end)
+        self.cover.double_clicked.connect(self._on_double_click)
 
         self.play_button.clicked.connect(self.player.toggle)
         self.stop_button.clicked.connect(self.player.stop)
@@ -690,10 +713,14 @@ class MainWindow(QMainWindow):
         self.visual_expand.clicked.connect(lambda: self._expand_visual(self.cover.isVisible()))
         self.thumb.clicked.connect(self.show_cover)
         self.queue_button.clicked.connect(self.queue_action.toggle)
+        self.float_button.clicked.connect(self.toggle_floating)
         self.mini_button.clicked.connect(self.toggle_mini)
         self.fullscreen_button.clicked.connect(self.toggle_fullscreen)
         self.seek.sliderReleased.connect(lambda: self.engine.seek(self.seek.value() / 1000))
         self.seek.sliderMoved.connect(lambda v: self._show_time(v / 1000))
+        self.seek.hovered.connect(self._show_preview)
+        self.seek.unhovered.connect(self._hide_preview)
+        self.previews.ready.connect(self._on_preview)
         self.elapsed.clicked.connect(lambda: self._toggle_remaining("elapsed"))
         self.total.clicked.connect(lambda: self._toggle_remaining("total"))
 
@@ -704,6 +731,7 @@ class MainWindow(QMainWindow):
         self.player.track_changed.connect(self._on_track)
         self.player.state_changed.connect(self._on_state)
         self.player.queue_changed.connect(self._fill_queue)
+        self.player.resumed.connect(lambda text: self._notice(text, 5000))
         self.player.slept.connect(lambda: self.sleep_actions[0].setChecked(True))
         self._sleep_timer.timeout.connect(lambda: self.sleep_actions[0].setChecked(True))
         self.player.message.connect(lambda text: self.statusBar().showMessage(text, 6000))
@@ -862,11 +890,13 @@ class MainWindow(QMainWindow):
             self._update_count()
 
     def focus_search(self) -> None:
+        self.leave_floating()
         self.show_library()
         self.search.setFocus()
         self.search.selectAll()
 
     def show_library(self) -> None:
+        self.leave_floating()
         self.pages.setCurrentWidget(self.browser)
 
     def show_now_playing(self) -> None:
@@ -1177,6 +1207,9 @@ class MainWindow(QMainWindow):
     # Estado de la reproducción
 
     def _on_track(self, track: dict | None) -> None:
+        self._hide_preview()
+        self.previews.forget()
+        self._drag_origin = None
         self._show_info(track)
         self.model.set_playing(track["path"] if track else "")
         self._mark_queue()
@@ -1298,14 +1331,86 @@ class MainWindow(QMainWindow):
         self.settings.setValue("remaining", self._remaining)
         self._show_time(self.seek.value() / 1000)
 
+    # Vídeo: avisos, arrastre y miniaturas
+
+    def _video_visible(self) -> bool:
+        return self.pages.currentWidget() is self.now_playing and self.now_playing.currentWidget() in self.videos
+
+    def _notice(self, text: str, milliseconds: int = 1200) -> None:
+        """Sobre el vídeo si se está viendo; si no, en la barra de estado."""
+        if self._video_visible():
+            self.engine.show_text(text, milliseconds)
+        else:
+            self.statusBar().showMessage(text, milliseconds)
+
+    def _on_video_drag(self, fraction: float) -> None:
+        """Arrastrar de lado a lado recorre dos minutos, o el vídeo entero si dura menos."""
+        duration = self.engine.duration
+        if not self.player.active or not duration:
+            return
+        if self._drag_origin is None:
+            self._drag_origin = self.engine.position
+            self._drag_clock.start()
+        target = min(max(0, self._drag_origin + fraction * min(duration, 120)), max(0, duration - 1))
+        self._drag_target = target
+        change = round(target - self._drag_origin)
+        sign = "+" if change >= 0 else "−"
+        self._notice(f"{format_time(target)}  ({sign}{format_time(abs(change))})")
+        if self._drag_clock.elapsed() > 120:  # imágenes de paso, sin saturar al decodificador
+            self._drag_clock.restart()
+            self.engine.seek(target)
+
+    def _on_video_drag_end(self) -> None:
+        if self._drag_origin is not None:
+            self._drag_origin = None
+            self.engine.seek(self._drag_target, exact=True)
+
+    def _show_preview(self, value: int, x: int) -> None:
+        track = self.player.current
+        local = self.player.active and track and track["kind"] == "video" and not is_url(track["path"])
+        if not local or self._mini or not self.seek.maximum():
+            return
+        self.seek.setToolTip("")  # el tiempo va en la miniatura
+        self._preview_second, self._preview_x = value // 1000, x
+        self.preview.set_time(format_time(value / 1000))
+        self._place_preview()
+        self.previews.request(track["path"], self._preview_second)
+
+    def _place_preview(self) -> None:
+        self.preview.adjustSize()
+        point = self.seek.mapTo(self, QPoint(self._preview_x, 0))
+        x = min(max(6, point.x() - self.preview.width() // 2), self.width() - self.preview.width() - 6)
+        self.preview.move(x, max(0, point.y() - self.preview.height() - 8))
+        self.preview.show()
+        self.preview.raise_()
+
+    def _on_preview(self, _second: int, image: QImage) -> None:
+        if self.preview.isVisible():
+            self.preview.set_image(image)
+            self._place_preview()
+
+    def _hide_preview(self) -> None:
+        self.preview.hide()
+        self.preview.clear()
+
+    def set_resume(self, on: bool) -> None:
+        self.player.set_resume(on)
+        self.settings.setValue("resume", on)
+
     def skip(self, seconds: int) -> None:
         self.engine.seek(self.engine.position + seconds)
 
     def set_volume(self, value: int) -> None:
         self.volume.setValue(value)
+        if self._video_visible():
+            self._notice(tr("Volumen: {percent} %").format(percent=self.volume.value()))
 
     def _on_volume(self, value: int) -> None:
         self.engine.set_volume(value)
+        if self.volume.property("boosted") != (value > 100):  # por encima del 100 % cambia de color
+            self.volume.setProperty("boosted", value > 100)
+            self.volume.style().unpolish(self.volume)
+            self.volume.style().polish(self.volume)
         if self._muted:
             self.toggle_mute()
 
@@ -1557,6 +1662,7 @@ class MainWindow(QMainWindow):
             return
         if self._mini:
             self.toggle_mini()
+        self.leave_floating()
         self._was_maximized = self.isMaximized()
         self.show_now_playing()
         for widget in (self.menuBar(), self.statusBar(), self.sidebar, self.queue_panel):
@@ -1575,8 +1681,11 @@ class MainWindow(QMainWindow):
         self.showMaximized() if self._was_maximized else self.showNormal()
 
     def _hide_controls(self) -> None:
-        if self.isFullScreen() and not self.transport.underMouse():
-            self.transport.hide()
+        if not (self.isFullScreen() or self._floating) or self.transport.underMouse() or self.seek.isSliderDown():
+            return
+        self._hide_preview()
+        self.transport.hide()
+        if self.isFullScreen():
             self.setCursor(Qt.CursorShape.BlankCursor)
 
     def resizeEvent(self, event) -> None:
@@ -1588,6 +1697,7 @@ class MainWindow(QMainWindow):
 
     def toggle_mini(self) -> None:
         self.leave_fullscreen()
+        self.leave_floating()
         self._mini = not self._mini
         if self._mini:
             self._normal_geometry = self.saveGeometry()
@@ -1607,6 +1717,79 @@ class MainWindow(QMainWindow):
             self.setMaximumHeight(16777215)
             self.restoreGeometry(self._normal_geometry)
 
+    def toggle_floating(self) -> None:
+        """Ventana pequeña con el vídeo (o la carátula) que se queda encima de las demás."""
+        if self._floating:
+            self.leave_floating()
+            return
+        if self._mini:
+            self.toggle_mini()
+        self.leave_fullscreen()
+        self._normal_geometry = self.saveGeometry()
+        self._floating = True
+        self.showNormal()
+        self.show_now_playing()
+        for widget in self._not_floating():
+            widget.hide()
+        self.float_button.setToolTip(tr("Volver a la ventana completa (Esc)"))
+        self.splitter.updateGeometry()  # sin los paneles ocultos cabe en menos ancho: que cuente ya
+        for widget in (self._controls, self.transport, self.centralWidget(), self):
+            widget.layout().activate()
+        if geometry := self.settings.value("floating"):
+            self.restoreGeometry(geometry)
+        else:
+            self.resize(480, 360)
+            corner = self.screen().availableGeometry().bottomRight()
+            self.move(corner.x() - self.frameGeometry().width() - 24, corner.y() - self.frameGeometry().height() - 24)
+        self._stay_on_top(True)
+        self._hide_timer.start()
+
+    def _not_floating(self) -> tuple[QWidget, ...]:
+        """Lo que no cabe en la ventana flotante."""
+        return (
+            self.menuBar(),
+            self.statusBar(),
+            self.sidebar.parentWidget(),
+            self.queue_panel,
+            self._track_info,
+            self.equalizer_button,
+            self.surround_button,
+            *self.codec_buttons.values(),
+            self.visualization_button,
+            self.queue_button,
+            self.mini_button,
+        )
+
+    def _stay_on_top(self, on: bool) -> None:
+        # En la ventana del sistema y no en el widget: cambiarlo ahí la volvería a crear y cortaría el vídeo.
+        self.windowHandle().setFlag(Qt.WindowType.WindowStaysOnTopHint, on)
+        if on and QApplication.platformName().startswith("wayland"):
+            # Wayland no deja que un programa se ponga encima por su cuenta
+            self._notice(tr("Para dejarla siempre encima, usa el menú de la ventana (Alt+Espacio)"), 6000)
+
+    def leave_floating(self) -> None:
+        if not self._floating:
+            return
+        self._hide_timer.stop()
+        self._floating = False
+        self.settings.setValue("floating", self.saveGeometry())
+        self._stay_on_top(False)
+        for widget in (*self._not_floating(), self.transport):
+            widget.show()
+        self.queue_panel.setVisible(self.queue_action.isChecked())
+        self.float_button.setToolTip(tr("Ventana flotante (Ctrl+4)"))
+        self.restoreGeometry(self._normal_geometry)
+
+    def _on_escape(self) -> None:
+        self.leave_floating()
+        self.leave_fullscreen()
+
+    def _on_double_click(self) -> None:
+        if self._floating:
+            self.leave_floating()
+        else:
+            self.toggle_fullscreen()
+
     def bring_to_front(self) -> None:
         if self.isMinimized():
             self.showNormal()
@@ -1615,7 +1798,7 @@ class MainWindow(QMainWindow):
         self.activateWindow()
 
     def eventFilter(self, watched, event) -> bool:
-        if event.type() == QEvent.Type.MouseMove and self.isFullScreen():
+        if event.type() == QEvent.Type.MouseMove and (self.isFullScreen() or self._floating):
             self.transport.show()
             self.unsetCursor()
             self._hide_timer.start()
@@ -1791,7 +1974,7 @@ class MainWindow(QMainWindow):
             self.restoreGeometry(geometry)
         if sizes := settings.value("splitter"):
             self.splitter.restoreState(sizes)
-        self.volume.setValue(int(settings.value("volume", 70)))
+        self.volume.setValue(min(100, int(settings.value("volume", 70))))  # sin sustos al abrir
         self._on_volume(self.volume.value())
         self.engine.set_equalizer(self._eq)
         self.set_repeat(settings.value("repeat", REPEAT_OFF))
@@ -1809,8 +1992,8 @@ class MainWindow(QMainWindow):
 
     def _save(self) -> None:
         settings, queue = self.settings, self.player.queue
-        if self.isFullScreen():
-            self.leave_fullscreen()
+        self.leave_fullscreen()
+        self.leave_floating()
         settings.setValue("geometry", self._normal_geometry if self._mini else self.saveGeometry())
         settings.setValue("splitter", self.splitter.saveState())
         settings.setValue("volume", self.volume.value())
@@ -1829,6 +2012,8 @@ class MainWindow(QMainWindow):
             return
         QApplication.instance().removeEventFilter(self)
         self._save()
+        self.player.save_position()
+        self.previews.close()
         self._cover_timer.stop()
         if self._cover_thread:
             self._cover_wanted = None

@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS playlist_items (
     playlist INTEGER REFERENCES playlists(id) ON DELETE CASCADE,
     position INTEGER, path TEXT, PRIMARY KEY (playlist, position)
 );
+CREATE TABLE IF NOT EXISTS positions (path TEXT PRIMARY KEY, position REAL, saved REAL);
 """
 VIEWS = {
     "songs": "kind='audio' ORDER BY artist COLLATE NOCASE, album COLLATE NOCASE, track, title COLLATE NOCASE",
@@ -165,6 +166,26 @@ class Library:
     def mark_played(self, path: str) -> None:
         with self.db:
             self.db.execute("UPDATE tracks SET plays=plays+1, last_played=? WHERE path=?", (time.time(), path))
+
+    def position(self, path: str) -> float:
+        """Segundo en el que se dejó un vídeo, o 0."""
+        rows = self._rows("SELECT position FROM positions WHERE path=?", (path,))
+        return rows[0]["position"] if rows else 0
+
+    def set_position(self, path: str, position: float) -> None:
+        """Con 0 lo olvida. Se guardan los 500 más recientes."""
+        with self.db:
+            if position:
+                self.db.execute("INSERT OR REPLACE INTO positions VALUES (?, ?, ?)", (path, position, time.time()))
+                self.db.execute(
+                    "DELETE FROM positions WHERE path NOT IN (SELECT path FROM positions ORDER BY saved DESC LIMIT 500)"
+                )
+            else:
+                self.db.execute("DELETE FROM positions WHERE path=?", (path,))
+
+    def forget_positions(self) -> None:
+        with self.db:
+            self.db.execute("DELETE FROM positions")
 
     def set_duration(self, path: str, duration: float) -> None:
         with self.db:

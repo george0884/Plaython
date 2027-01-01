@@ -2,9 +2,17 @@
 
 Las versiones de **Plaython**. Los números siguen [Versionado Semántico](https://semver.org/lang/es/).
 
-## Sin publicar
+## [0.11.0] — 2027-01-01
 
-- Al tocar un tiempo de la barra de reproducción, cambia por lo que falta, como en YouTube. Otro toque lo devuelve.
+- Cada vídeo sigue donde lo dejaste, aunque hayas visto otros o cerrado el programa. **Anterior** vuelve al principio, y
+  se puede apagar en **Vídeo → Seguir cada vídeo donde lo dejaste**.
+- Volumen hasta el 200 %, para películas que se oyen bajo. Por encima del 100 % la barra cambia de color y un limitador
+  evita la distorsión. Al abrir el programa nunca pasa del 100 %.
+- Ratón sobre el vídeo: la rueda cambia el volumen, y arrastrar de lado a lado avanza o retrocede.
+- Miniatura de la escena al pasar por la barra de tiempo.
+- Ventana flotante, siempre encima mientras haces otra cosa: **Ver → Ventana flotante** o `Ctrl+4`.
+- Al tocar un tiempo de la barra de reproducción, cambia por lo que falta. Otro toque lo devuelve.
+- En los vídeos sin sonido, la carátula y el título ya no quedan corridos hacia el medio.
 
 ## [0.10.0] — 2027-01-01
 

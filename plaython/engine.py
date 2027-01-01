@@ -99,6 +99,15 @@ def surround_filter(mode: str, channels: int) -> str:
     return f"lavfi=graph=%{len(text)}%{text}"  # con la longitud delante, mpv no interpreta los corchetes
 
 
+def boost_filter(volume: int) -> str:
+    """Lo que pasa del 100 %: sube el sonido y frena los picos, para que no distorsione."""
+    if volume <= 100:
+        return ""
+    gain = 60 * math.log10(volume / 100)  # la misma curva cúbica que usa mpv hasta el 100 %
+    graph = f"volume={gain:.2f}dB,alimiter=limit=0.95:attack=5:release=80:level=0"
+    return f"lavfi=graph=%{len(graph)}%{graph}"
+
+
 def fade_volumes(volume: float, progress: float) -> tuple[float, float]:
     """Volúmenes de la pista que sale y de la que entra, con progress de 0 a 1.
 
@@ -210,6 +219,7 @@ class Engine(QObject):
         self._volume = 100
         self._equalizer = ""
         self._surround = ""
+        self._boost = ""
         self._passthrough = {"dolby": "", "dts": ""}
         self._queued: str | None = None  # siguiente pista, ya precargada en el plato activo
         self._fade_seconds = 0.0
@@ -320,9 +330,9 @@ class Engine(QObject):
             self._apply_volume()
 
     def _apply_volume(self) -> None:
-        leaving = entering = self._volume
+        leaving = entering = volume = min(self._volume, 100)  # el resto lo sube un filtro
         if self.fading:
-            leaving, entering = fade_volumes(self._volume, self._fade_done / self._fade_seconds)
+            leaving, entering = fade_volumes(volume, self._fade_done / self._fade_seconds)
         self.decks[self.active].mpv.volume = entering
         self.decks[1 - self.active].mpv.volume = leaving
 
@@ -349,13 +359,20 @@ class Engine(QObject):
     def position(self) -> float:
         return self.mpv.time_pos or 0.0
 
-    def seek(self, seconds: float) -> None:
+    def seek(self, seconds: float, exact: bool = False) -> None:
         if self.mpv.duration:
-            self.mpv.command("seek", max(0, seconds), "absolute")
+            self.mpv.command("seek", max(0, seconds), "absolute+exact" if exact else "absolute")
+
+    def show_text(self, text: str, milliseconds: int = 1200) -> None:
+        """Aviso breve sobre la imagen del vídeo."""
+        self.mpv.command("show-text", text, milliseconds)
 
     def set_volume(self, volume: int) -> None:
         self._volume = volume
         self._apply_volume()
+        if (boost := boost_filter(volume)) != self._boost:
+            self._boost = boost
+            self._apply_filters(*self.decks)
 
     def set_muted(self, muted: bool) -> None:
         self.set_option("mute", muted)
@@ -410,7 +427,7 @@ class Engine(QObject):
 
     def _apply_filters(self, *decks: Deck) -> None:
         for deck in decks:
-            filters = (self._equalizer, surround_filter(self._surround, deck.channels))
+            filters = (self._equalizer, surround_filter(self._surround, deck.channels), self._boost)
             text = "" if deck.passthrough else ",".join(f for f in filters if f)
             if text != deck.filters:
                 deck.filters = text

@@ -8,7 +8,7 @@ import time
 
 import pytest
 from PySide6.QtCore import QEventLoop, QPoint, QSettings, Qt, QTimer
-from PySide6.QtGui import QKeySequence
+from PySide6.QtGui import QImage, QKeySequence, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -429,6 +429,163 @@ def test_touching_a_time_shows_what_is_left(make_window, tmp_path):
     assert (window.elapsed.text(), window.total.text()) == ("1:40", "−2:20")
     assert make_window()._remaining == "total"
     assert touch(window.total) == ("1:09", "4:00")
+
+
+@pytest.fixture
+def movie(tmp_path):
+    """Vídeo de tres minutos que cambia de color a la mitad."""
+    if not shutil.which("ffmpeg"):
+        pytest.skip("hace falta ffmpeg para crear el vídeo")
+    path = str(tmp_path / "película.mp4")
+    picture = "color=red:s=320x180:r=5:d=90[a];color=blue:s=320x180:r=5:d=90[b];[a][b]concat=n=2[v]"
+    command = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=f=300:d=180", "-filter_complex", picture]
+    command += ["-map", "[v]", "-map", "0:a", "-g", "25", "-c:v", "mpeg4", "-c:a", "aac", path]
+    subprocess.run(command, check=True)
+    return path
+
+
+def open_movie(window, path):
+    window.open_paths([path])
+    wait_for(lambda: window.player.playing and window.engine.position > 0 and window.player._watching)
+
+
+def test_videos_resume_where_they_were_left(make_window, movie, music):
+    window = make_window()
+    open_movie(window, movie)
+    window.engine.seek(100, exact=True)
+    wait_for(lambda: window.engine.position > 100)
+    window.open_paths(music[:1])  # ver otra cosa no lo olvida
+    wait_for(lambda: window.engine.path == music[0] and window.engine.position > 0)
+    assert 100 <= window.library.position(movie) < 104
+
+    notices = []
+    window.player.resumed.connect(notices.append)
+    open_movie(window, movie)
+    assert 99 < window.engine.position < 105 and "1:4" in notices[0]
+    window.close()
+
+    window = make_window()  # tampoco cerrar el programa
+    open_movie(window, movie)
+    assert window.engine.position > 99
+    window.player.previous()
+    wait_for(lambda: window.engine.position < 5)
+    window.player.stop()
+    assert window.library.position(movie) == 0  # en el principio no hay nada que recordar
+
+
+def test_a_finished_video_starts_over(make_window, movie):
+    window = make_window()
+    window.library.set_position(movie, 60)
+    open_movie(window, movie)
+    window.engine.seek(178.5, exact=True)
+    wait_for(lambda: not window.player.active)
+    assert window.library.position(movie) == 0
+
+
+def test_resuming_can_be_turned_off(make_window, movie):
+    window = make_window()
+    window.library.set_position(movie, 60)
+    window.resume_action.setChecked(False)
+    assert window.library.position(movie) == 0
+    open_movie(window, movie)
+    window.engine.seek(100)
+    wait_for(lambda: window.engine.position > 90)
+    window.player.stop()
+    assert window.library.position(movie) == 0
+    assert not make_window().player.resume
+
+
+def test_volume_goes_up_to_200(make_window, music):
+    window = make_window()
+    window.open_paths(music)
+    window.set_volume(150)
+    for deck in window.engine.decks:
+        assert deck.mpv.volume == 100
+        wait_for(lambda deck=deck: "alimiter" in deck.filters and "volume=10.57dB" in deck.filters)
+    wait_for(lambda: window.engine.position > 0)
+    assert window.volume.property("boosted")
+    window.set_volume(500)
+    assert window.volume.value() == 200
+    window.set_volume(100)
+    assert window.engine.mpv.volume == 100 and not any(deck.filters for deck in window.engine.decks)
+    window.set_volume(180)
+    window.close()
+    assert make_window().volume.value() == 100  # no se abre a todo volumen
+
+
+def test_mouse_over_the_video(make_window, movie):
+    window = make_window()
+    open_movie(window, movie)
+    window.set_volume(50)
+    video, middle = window.video, window.video.rect().center()
+    for delta, volume in ((120, 55), (-240, 45), (-60, 45), (-60, 40)):
+        event = QWheelEvent(
+            middle, video.mapToGlobal(middle), QPoint(), QPoint(0, delta), Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False,
+        )  # fmt: skip
+        QApplication.sendEvent(video, event)
+        assert window.volume.value() == volume
+
+    window.player.pause()
+    window.engine.seek(30, exact=True)
+    wait_for(lambda: abs(window.engine.position - 30) < 0.5)
+    QTest.mousePress(video, Qt.MouseButton.LeftButton, pos=middle)
+    QTest.mouseMove(video, middle + QPoint(5, 0))
+    assert window._drag_origin is None  # un clic con el pulso movido no salta
+    QTest.mouseMove(video, middle + QPoint(video.width() // 4, 3))
+    QTest.mouseRelease(video, Qt.MouseButton.LeftButton, pos=middle + QPoint(video.width() // 4, 3))
+    wait_for(lambda: abs(window.engine.position - 60) < 1.5)
+
+
+def test_preview_over_the_time_bar(make_window, movie, music):
+    def color_at(second):
+        x = round(window.seek.width() * second / 180)
+        QTest.mouseMove(window.seek, QPoint(x, window.seek.height() // 2))
+        wait_for(lambda: images and abs(images[-1][0] - second) <= 2)
+        return images[-1][1].pixelColor(100, 100)
+
+    window = make_window()
+    images = []
+    window.previews.ready.connect(lambda second, image: images.append((second, image)))
+    open_movie(window, movie)
+    red, blue = color_at(30), color_at(150)
+    assert red.red() > 200 > 60 > red.blue() and blue.blue() > 200 > 60 > blue.red()
+    assert window.preview.isVisible() and window.rect().contains(window.preview.geometry())
+    assert images[-1][1].width() == 320 and not images[-1][1].hasAlphaChannel()
+    assert images[-1][1].format() == QImage.Format.Format_RGB888  # opaca: no se trasluce el vídeo
+    window.open_paths(music)  # en la música basta con el tiempo
+    wait_for(lambda: window.engine.path == music[0])
+    images.clear()
+    QTest.mouseMove(window.seek, QPoint(60, 5))
+    pause(300)
+    assert not window.preview.isVisible() and not images
+
+
+def test_floating_window(make_window, movie):
+    window = make_window()
+    open_movie(window, movie)
+    size = window.size()
+    window.toggle_floating()
+    pause(300)
+    flag = Qt.WindowType.WindowStaysOnTopHint
+    assert window.windowHandle().flags() & flag
+    assert window.width() <= 520 and window.height() <= 400 and window.video.isVisible()
+    assert not window.menuBar().isVisible() and not window.queue_panel.isVisible()
+    before = window.engine.position
+    wait_for(lambda: window.engine.position > before + 0.5)  # el vídeo no se corta
+    window._hide_timer.timeout.emit()
+    window.video.double_clicked.emit()
+    pause(200)
+    assert window.size() == size and not window.windowHandle().flags() & flag
+    assert window.menuBar().isVisible() and window.transport.isVisible() and window.equalizer_button.isVisible()
+    window.toggle_floating()
+    window.toggle_fullscreen()
+    assert window.isFullScreen() and not window._floating
+    window.leave_fullscreen()
+    window.toggle_floating()
+    window.close()
+    pause(100)
+    assert make_window().size() == size  # al abrir, la ventana de siempre
 
 
 def test_version_is_shown(make_window):
