@@ -57,12 +57,15 @@ from .player import Player
 from .playlists import read_m3u, write_m3u
 from .playqueue import REPEAT_ALL, REPEAT_OFF, REPEAT_ONE
 from .widgets import (
+    ACCENTS,
+    LIGHT_THEMES,
     THEMES,
     ClickLabel,
     ClickSlider,
     CoverWidget,
     TrackModel,
     VideoWidget,
+    color_icon,
     cover_pixmap,
     icon,
     mark_button,
@@ -99,6 +102,9 @@ PASSTHROUGH_NAMES = {
     "optical": "Directo al receptor por cable óptico",
 }
 ATMOS_NAMES = {"hdmi": "Directo al receptor por HDMI (con Atmos)"}
+AUTHOR = "https://george0884.github.io/"
+WEB = "https://george0884.github.io/Plaython/"
+CODE = "https://github.com/george0884/Plaython"
 CREDITS = "https://github.com/george0884/Plaython/blob/main/CREDITOS.md"
 PRIVACY = """<b>Plaython no recoge datos.</b> No tiene métricas, publicidad, cuentas ni rastreadores. Tu biblioteca,
 tus listas y tus ajustes se quedan en tu equipo.
@@ -200,7 +206,9 @@ class MainWindow(QMainWindow):
         self.resize(1180, 740)
         saved_theme = settings.value("theme", "Noche")
         self._theme = saved_theme if saved_theme in THEMES else "Noche"
-        QApplication.instance().setStyleSheet(stylesheet(self._theme))
+        saved_accent = settings.value("accent", "")
+        self._accent = saved_accent if saved_accent in ACCENTS else ""
+        QApplication.instance().setStyleSheet(stylesheet(self._theme, self._accent))
         self._adjust: AdjustDialog | None = None
         self._sleep_timer = QTimer(self, singleShot=True)
         self._sleep_timer.timeout.connect(self.player.pause)
@@ -586,7 +594,13 @@ class MainWindow(QMainWindow):
         self.visualization_actions = self._choices(submenu, names, self.player.visualization, self.set_visualization)
         submenu.addSeparator()
         self._action(submenu, "Siguiente visualización", self.next_visualization, "Ctrl+K")
-        self._choices(menu.addMenu("Tema"), {name: name for name in THEMES}, self._theme, self.set_theme)
+        submenu = menu.addMenu("Tema")
+        self.theme_actions = self._choices(submenu, {name: name for name in THEMES}, self._theme, self.set_theme)
+        submenu.insertSeparator(self.theme_actions[LIGHT_THEMES[0]])
+        names = {"El del tema": "", **{name: name for name in ACCENTS}}
+        self.accent_actions = self._choices(menu.addMenu("Color"), names, self._accent, self.set_accent)
+        for name, shades in ACCENTS.items():
+            self.accent_actions[name].setIcon(color_icon(shades[0]))
         self._action(menu, "Información del archivo", self.show_details, "Ctrl+J")
         self.online_action = self._action(menu, "Buscar carátulas en internet", self.set_online_covers, checkable=True)
         self.online_action.setChecked(self.online_covers)
@@ -1299,7 +1313,16 @@ class MainWindow(QMainWindow):
     def set_theme(self, name: str) -> None:
         self._theme = name
         self.settings.setValue("theme", name)
-        QApplication.instance().setStyleSheet(stylesheet(name))
+        self._apply_theme()
+
+    def set_accent(self, name: str) -> None:
+        """Cambia el color de los controles sin cambiar de tema; vacío, el propio del tema."""
+        self._accent = name
+        self.settings.setValue("accent", name)
+        self._apply_theme()
+
+    def _apply_theme(self) -> None:
+        QApplication.instance().setStyleSheet(stylesheet(self._theme, self._accent))
         for button in self.findChildren(QToolButton):
             if name := button.property("icon_name"):  # Qt añade a la ventana botones suyos
                 button.setIcon(icon(name))
@@ -1657,14 +1680,21 @@ class MainWindow(QMainWindow):
         box.exec()
 
     def about(self) -> None:
+        def link(url: str, text: str) -> str:
+            return f'<a style="color:{theme["accent"]}" href="{url}">{text}</a>'
+
         QMessageBox.about(
             self,
             "Acerca de Plaython",
             f"<b>Plaython {__version__}</b><br>Reproductor de música y vídeo de código abierto."
-            "<br><br>© 2026 george0884<br>Software libre con licencia GPL-3.0, sin ninguna garantía."
+            f"<br><br>Hecho por <b>Oldtheone</b> · {link(AUTHOR, 'sus otros programas')}"
+            f"<br>Web: {link(WEB, 'george0884.github.io/Plaython')}"
+            f"<br>Código: {link(CODE, 'github.com/george0884/Plaython')}"
+            "<br><br>© 2026 Oldtheone (george0884)"
+            "<br>Software libre con licencia GPL-3.0, sin ninguna garantía."
             "<br><br>Funciona gracias a mpv, FFmpeg, Qt, PySide6, python-mpv y mutagen."
             "<br>Carátulas de internet: MusicBrainz y Cover Art Archive."
-            f'<br><a style="color:{theme["accent"]}" href="{CREDITS}">Créditos y licencias</a>'
+            f"<br>{link(CREDITS, 'Créditos y licencias')}"
             "<br><br><small>Dolby, DTS y los demás nombres son marcas de sus propietarios, "
             "sin relación con este proyecto.</small>",
         )
