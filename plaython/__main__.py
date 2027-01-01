@@ -81,13 +81,12 @@ def main() -> int:
     server.listen(server_name)
 
     window.show()
+    window.welcome()
     if paths:
         window.open_paths(paths)
     else:
         window.restore_session()
     window.start_scan()
-    window.check_updates()
-    window.offer_install()
     return app.exec()
 
 

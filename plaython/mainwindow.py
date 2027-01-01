@@ -38,7 +38,7 @@ from PySide6.QtWidgets import (
 
 from . import __version__, covers, equalizer, integration, updates
 from .desktop import Desktop
-from .dialogs import AdjustDialog, FoldersDialog, TagDialog
+from .dialogs import AdjustDialog, FoldersDialog, TagDialog, WelcomeDialog
 from .engine import PASSTHROUGH, SURROUND, VISUALIZATIONS, Engine
 from .eqwindow import EqualizerDialog
 from .library import Library, fold
@@ -588,8 +588,8 @@ class MainWindow(QMainWindow):
         self._action(submenu, "Siguiente visualización", self.next_visualization, "Ctrl+K")
         self._choices(menu.addMenu("Tema"), {name: name for name in THEMES}, self._theme, self.set_theme)
         self._action(menu, "Información del archivo", self.show_details, "Ctrl+J")
-        online = self._action(menu, "Buscar carátulas en internet", self.set_online_covers, checkable=True)
-        online.setChecked(self.online_covers)
+        self.online_action = self._action(menu, "Buscar carátulas en internet", self.set_online_covers, checkable=True)
+        self.online_action.setChecked(self.online_covers)
         menu.addSeparator()
         self.queue_action = self._action(menu, "Cola", self.queue_panel.setVisible, "Ctrl+L", checkable=True)
         self.queue_action.setChecked(True)
@@ -605,10 +605,13 @@ class MainWindow(QMainWindow):
             self._action(menu, "Instalar como aplicación", self.install_app)
             self._action(menu, "Quitar del sistema", self.uninstall_app)
             menu.addSeparator()
+        self.notices_action = None
         if updates.channel() != "apt":  # con apt avisa y actualiza el propio sistema
             self._action(menu, "Buscar actualizaciones", lambda: self.check_updates(asked=True))
-            notify = self._action(menu, "Avisar de versiones nuevas", self.set_update_notices, checkable=True)
-            notify.setChecked(self.settings.value("update_notices", True, type=bool))
+            self.notices_action = self._action(
+                menu, "Avisar de versiones nuevas", self.set_update_notices, checkable=True
+            )
+            self.notices_action.setChecked(self.settings.value("update_notices", True, type=bool))
             menu.addSeparator()
         self._action(menu, "Privacidad", self.privacy)
         self._action(menu, "Acerca de Plaython", self.about)
@@ -1525,6 +1528,35 @@ class MainWindow(QMainWindow):
         elif event.type() == QEvent.Type.KeyPress and watched is self.table:
             self._enter_pressed = event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
         return super().eventFilter(watched, event)
+
+    def welcome(self) -> None:
+        """La primera vez, la bienvenida. Hasta aceptarla no se busca nada en internet por cuenta propia."""
+        if self.settings.value("welcomed", False, type=bool):
+            self.check_updates()
+            self.offer_install()
+            return
+        notices = self.notices_action.isChecked() if self.notices_action else None
+        box = WelcomeDialog(self.online_covers, notices, self)
+        self._pause_online_covers()
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.accepted.connect(lambda: self._on_welcomed(box))
+        box.open()  # sin bloquear: la canción que se abrió puede ir sonando
+
+    def _pause_online_covers(self) -> None:
+        """Apaga la búsqueda sin guardarlo: si se cierra la bienvenida sin aceptar, se pregunta la próxima vez."""
+        self.online_covers = False
+        self.online_action.blockSignals(True)
+        self.online_action.setChecked(False)
+        self.online_action.blockSignals(False)
+
+    def _on_welcomed(self, box: WelcomeDialog) -> None:
+        self.settings.setValue("welcomed", True)
+        self.online_action.setChecked(box.covers.isChecked())
+        self.settings.setValue("online_covers", box.covers.isChecked())
+        if box.updates:
+            self.notices_action.setChecked(box.updates.isChecked())
+        self.check_updates()
+        self.offer_install()
 
     def offer_install(self) -> None:
         """La AppImage pregunta una vez si se instala; después, solo al abrir una más nueva que la instalada."""

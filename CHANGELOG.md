@@ -2,6 +2,11 @@
 
 Las versiones de **Plaython**. Los números siguen [Versionado Semántico](https://semver.org/lang/es/).
 
+## Sin publicar
+
+- Ventana de bienvenida, una sola vez: licencia, privacidad y qué puede buscar en internet. Hasta pulsar **Empezar**,
+  Plaython no busca nada por su cuenta.
+
 ## [0.8.1] — 2027-01-01
 
 - Abajo a la derecha se ve la memoria RAM que usa Plaython.

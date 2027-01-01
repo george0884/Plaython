@@ -13,6 +13,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from plaython import equalizer
+from plaython.dialogs import WelcomeDialog
 from plaython.library import Library
 from plaython.mainwindow import MainWindow
 from tests.test_core import make_wav
@@ -600,3 +601,44 @@ def test_shows_the_memory_in_use(make_window):
     wait_for(lambda: window.memory_label.text())
     window.toggle_mini()
     assert not window.memory_label.isVisible()
+
+
+def test_welcome_asks_once_before_going_online(make_window, monkeypatch):
+    checks = []
+    monkeypatch.setattr("plaython.updates.channel", lambda: "appimage")
+    monkeypatch.setattr(MainWindow, "check_updates", lambda self, asked=False: checks.append(asked))
+    window = make_window()
+    window.welcome()
+    (box,) = window.findChildren(WelcomeDialog)
+    assert box.isVisible() and box.covers.isChecked() and box.updates.isChecked()
+    assert not window.online_covers and not checks  # mientras tanto, sin conexión
+    box.reject()
+    assert not window.online_covers and not checks
+    window.close()
+
+    window = make_window()  # no se aceptó: vuelve a salir, con lo de antes marcado
+    window.welcome()
+    (box,) = window.findChildren(WelcomeDialog)
+    assert box.covers.isChecked()
+    box.updates.setChecked(False)
+    box.accept()
+    assert window.online_covers and window.online_action.isChecked() and not window.notices_action.isChecked()
+    assert checks == [False]
+    window.close()
+
+    window = make_window()
+    window.welcome()
+    assert not window.findChildren(WelcomeDialog) and len(checks) == 2
+    assert window.online_covers and not window.notices_action.isChecked()
+
+
+def test_welcome_leaves_updates_to_apt(make_window, monkeypatch):
+    monkeypatch.setattr("plaython.updates.channel", lambda: "apt")
+    window = make_window()
+    window.welcome()
+    (box,) = window.findChildren(WelcomeDialog)
+    assert box.updates is None
+    box.covers.setChecked(False)
+    box.accept()
+    assert not window.online_covers
+    assert window.settings.value("online_covers", type=bool) is False
