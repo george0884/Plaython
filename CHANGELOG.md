@@ -2,6 +2,10 @@
 
 Las versiones de **Plaython**. Los números siguen [Versionado Semántico](https://semver.org/lang/es/).
 
+## Sin publicar
+
+- El copyright figura a nombre de Oldtheone en el programa, los paquetes, la web y el README.
+
 ## [0.9.0] — 2027-01-01
 
 - Seis temas nuevos: Medianoche (negro puro), Bosque, Atardecer, Ciruela, Sepia y Lavanda. Con Noche, Clásico y Claro,

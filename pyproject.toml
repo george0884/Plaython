@@ -8,7 +8,7 @@ description = "Reproductor de música y vídeo de código abierto"
 readme = "README.md"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
-authors = [{ name = "george0884" }]
+authors = [{ name = "Oldtheone" }]
 requires-python = ">=3.10"
 dependencies = ["PySide6-Essentials>=6.6", "mpv>=1.0.6", "mutagen>=1.46"]
 dynamic = ["version"]
