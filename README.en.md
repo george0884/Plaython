@@ -110,6 +110,10 @@ pick up where you left off.
 | --- | --- |
 | ![Sunset theme](docs/en/atardecer.webp) | ![Sepia theme](docs/en/sepia.webp) |
 
+| Thumbnail on the time bar | Floating window |
+| --- | --- |
+| ![Video with a thumbnail of another scene](docs/en/video.webp) | ![Floating window on top of a document](docs/en/floating.webp) |
+
 ![31-band equalizer with its curve](docs/en/equalizer.webp)
 
 ## Usage

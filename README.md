@@ -119,6 +119,10 @@ automático y teclas multimedia. Al abrirlo, sigues donde lo dejaste.
 | --- | --- |
 | ![Tema clásico con visualización](docs/clasico.webp) | ![Carátula encontrada en internet](docs/caratula.webp) |
 
+| Miniatura en la barra de tiempo | Ventana flotante |
+| --- | --- |
+| ![Vídeo con la miniatura de otra escena](docs/video.webp) | ![Ventana flotante encima de un documento](docs/flotante.webp) |
+
 ![Ecualizador de 31 bandas con su curva](docs/ecualizador.webp)
 
 ![Las seis vistas: barras, barras clásicas, espectro, ondas, osciloscopio y carátula](docs/visualizaciones.webp)
