@@ -22,6 +22,7 @@ QMenu::separator { height: 1px; background: @line; margin: 4px 8px; }
 QTreeWidget, QListWidget, QTableView { background: @panel; border: none; outline: 0;
     alternate-background-color: @stripe; selection-background-color: @select; selection-color: @seltext; }
 QTreeWidget::item { padding: 5px 2px; }
+QLabel#memory { background: transparent; color: @muted; font-size: 8pt; padding: 0 10px; }
 QLabel#version { background: @panel; color: @muted; font-size: 8pt; padding: 4px 10px 6px; }
 QLabel#sound { color: @accent; border: 1px solid @accent; border-radius: 4px; font-size: 7pt; padding: 0 4px; }
 QLabel#quality { color: @muted; font-size: 7pt; }

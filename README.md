@@ -169,6 +169,23 @@ artista y álbum (o artista y título) en [MusicBrainz](https://musicbrainz.org/
 no hace falta cuenta. Cada carátula se baja una vez y queda en `~/.cache/plaython/caratulas`; borrar esa carpeta las
 vuelve a buscar. Se apaga en **Ver → Buscar carátulas en internet**.
 
+## Privacidad
+
+Plaython no recoge datos: no tiene métricas, publicidad, cuentas ni rastreadores. Tu biblioteca, tus listas y tus
+ajustes se quedan en tu equipo.
+
+Por su cuenta, solo se conecta a internet para dos cosas, y las dos se pueden apagar:
+
+- **Buscar carátulas que faltan:** envía el artista y el álbum (o el título) a MusicBrainz, y baja la imagen de Cover
+  Art Archive. Se apaga en **Ver → Buscar carátulas en internet**.
+- **Avisar de versiones nuevas:** pregunta a GitHub, una vez al día, cuál es la última. Se apaga en **Ayuda → Avisar de
+  versiones nuevas**. Con apt no lo hace, porque ya avisa el sistema.
+
+Como en cualquier conexión, esos servicios ven tu dirección IP y la versión de Plaython. Si abres una dirección de
+internet para reproducirla, Plaython se conecta a ella.
+
+Para saber cuánto se usa, el autor solo mira los contadores públicos de descargas de GitHub y Launchpad.
+
 ## Desarrollo
 
 ```bash
