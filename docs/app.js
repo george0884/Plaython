@@ -1,18 +1,17 @@
 "use strict";
 
-// ---------- Música de demostración, generada nota a nota con Web Audio ----------
+// ---------- Música de demostración: dos temas grabados y otros generados nota a nota con Web Audio ----------
 
 // Textos que cambian solos, en el idioma de la página
 const ENGLISH = document.documentElement.lang === "en";
 const TEXT = ENGLISH
-  ? { pause: "Pause", start: "Hit play", pausing: "Pause", play: "Play", seconds: "seconds", gapless: "Gapless", copied: "Copied", press: "Press Ctrl+C", copy: "Copy" }
-  : { pause: "Pausa", start: "Dale al play", pausing: "Pausar", play: "Reproducir", seconds: "segundos", gapless: "Sin pausas", copied: "Copiado", press: "Pulsa Ctrl+C", copy: "Copiar" };
+  ? { pause: "Pause", loading: "Loading…", start: "Hit play", pausing: "Pause", play: "Play", seconds: "seconds", gapless: "Gapless", copied: "Copied", press: "Press Ctrl+C", copy: "Copy", made: "Made in your browser" }
+  : { pause: "Pausa", loading: "Cargando…", start: "Dale al play", pausing: "Pausar", play: "Reproducir", seconds: "segundos", gapless: "Sin pausas", copied: "Copiado", press: "Pulsa Ctrl+C", copy: "Copiar", made: "Creado en tu navegador" };
 const NAMES = ENGLISH
-  ? { Plano: "Flat", "Clásica": "Classical", "Electrónica": "Electronic", Graves: "Bass", Voz: "Vocal", Amanecer: "Sunrise", Autopista: "Highway" }
+  ? { Plano: "Flat", "Clásica": "Classical", "Electrónica": "Electronic", Graves: "Bass", Voz: "Vocal", Leyenda: "Legend", "Neón": "Neon", Amanecer: "Sunrise", Autopista: "Highway" }
   : {};
 const named = (text) => NAMES[text] || text;
 
-const LENGTH = 32; // segundos de cada pista
 const BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const PRESETS = {
   Plano: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -24,21 +23,32 @@ const PRESETS = {
   Graves: [7, 6, 5, 3, 1, 0, 0, 0, 0, 0],
   Voz: [-3, -2, 0, 2, 4, 4, 3, 2, 0, -1],
 };
+const here = (file) => new URL(file, document.currentScript.src);
+// Los temas propios; la partitura de Leyenda está en empaquetado/leyenda.mid
 const TRACKS = [
-  { title: "Amanecer", bpm: 120, chords: [[57, 60, 64, 67], [53, 57, 60, 64], [48, 55, 60, 64], [55, 59, 62, 67]], lead: [0, 2, 3, 1, 2, 3, 1, 2], wave: "triangle", kick: [0, 4, 8, 12] },
-  { title: "Autopista", bpm: 105, chords: [[50, 57, 60, 65], [58, 62, 65, 69], [53, 57, 60, 67], [48, 52, 55, 62]], lead: [3, 1, 0, 1, 2, 1, 0, 2], wave: "square", kick: [0, 6, 10] },
+  { title: "Leyenda", artist: "Oldtheone", length: 115, file: here("leyenda.mp3"), level: 1 },
+  { title: "Neón", artist: "Oldtheone", length: 99, file: here("neon.mp3"), level: 0.7 },
+  { title: "Amanecer", length: 32, bpm: 120, chords: [[57, 60, 64, 67], [53, 57, 60, 64], [48, 55, 60, 64], [55, 59, 62, 67]], lead: [0, 2, 3, 1, 2, 3, 1, 2], wave: "triangle", kick: [0, 4, 8, 12] },
+  { title: "Autopista", length: 32, bpm: 105, chords: [[50, 57, 60, 65], [58, 62, 65, 69], [53, 57, 60, 67], [48, 52, 55, 62]], lead: [3, 1, 0, 1, 2, 1, 0, 2], wave: "square", kick: [0, 6, 10] },
 ];
 
 const $ = (id) => document.getElementById(id);
 const hertz = (note) => 440 * 2 ** ((note - 69) / 12);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-let audio, input, preamp, filters, analyser, master, noise;
+let audio, input, cross, preamp, filters, analyser, master, noise, sides;
 let decks = []; // la última es la que suena; las demás se están apagando
 let playing = false;
+let loading = false;
 let current = 0;
 let offset = 0; // posición guardada mientras no suena
-let gains = [...PRESETS.Plano];
+let queue = TRACKS; // la simulación del programa pone aquí la suya
+let following = () => (current + 1) % queue.length; // qué sigue; -1 si no sigue nada
+let rate = 1; // velocidad
+let level = 60; // volumen, de 0 a 200
+let muted = false;
+const eq = { on: true, count: 10, freqs: BANDS, gains: [...PRESETS.Plano], preamp: 0, auto: true };
+const changed = (what) => document.dispatchEvent(new CustomEvent("sonido", { detail: what }));
 
 function setup() {
   audio = new (window.AudioContext || window.webkitAudioContext)();
@@ -46,9 +56,27 @@ function setup() {
   preamp = audio.createGain();
   analyser = new AnalyserNode(audio, { fftSize: 4096, smoothingTimeConstant: 0.78 });
   master = audio.createGain();
-  filters = BANDS.map((frequency) => new BiquadFilterNode(audio, { type: "peaking", frequency, Q: 1.4 }));
-  [input, preamp, ...filters, analyser, master, new DynamicsCompressorNode(audio, { threshold: -10 }), audio.destination]
-    .reduce((from, to) => from.connect(to));
+  const limiter = new DynamicsCompressorNode(audio, { threshold: -10 });
+  input.connect(preamp);
+  analyser.connect(master).connect(limiter).connect(audio.destination);
+  // Auriculares: cada oído oye también el otro lado, un poco más tarde y más apagado
+  cross = new GainNode(audio, { gain: 0 });
+  const split = new ChannelSplitterNode(audio, { numberOfOutputs: 2 });
+  const merge = new ChannelMergerNode(audio, { numberOfInputs: 2 });
+  const late = new DelayNode(audio, { delayTime: 0.0005 });
+  const stereo = new GainNode(audio, { channelCount: 2, channelCountMode: "explicit" });
+  input.connect(stereo).connect(late).connect(new BiquadFilterNode(audio, { type: "lowpass", frequency: 1300 })).connect(split);
+  split.connect(merge, 0, 1);
+  split.connect(merge, 1, 0);
+  merge.connect(cross).connect(preamp);
+  // Cada lado por separado, para el osciloscopio
+  const both = new ChannelSplitterNode(audio, { numberOfOutputs: 2 });
+  analyser.connect(new GainNode(audio, { channelCount: 2, channelCountMode: "explicit" })).connect(both);
+  sides = [0, 1].map((side) => {
+    const node = new AnalyserNode(audio, { fftSize: 1024 });
+    both.connect(node, side);
+    return node;
+  });
   noise = audio.createBuffer(1, audio.sampleRate / 4, audio.sampleRate);
   noise.getChannelData(0).forEach((_, i, data) => { data[i] = Math.random() * 2 - 1; });
   applyEqualizer();
@@ -80,14 +108,33 @@ function hit(out, at, level, length, frequency) {
   source.stop(at + length);
 }
 
+/** A otra velocidad, los temas grabados van en trocitos solapados: así no cambia el tono. */
+const GRAIN = 0.07;
+function playGrain(deck, step, at) {
+  const from = step * GRAIN * deck.rate;
+  if (from >= deck.track.buffer.duration) return;
+  const source = new AudioBufferSourceNode(audio, { buffer: deck.track.buffer });
+  const gain = new GainNode(audio, { gain: 0 });
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(1, at + GRAIN);
+  gain.gain.linearRampToValueAtTime(0, at + GRAIN * 2);
+  source.connect(gain).connect(deck.gain);
+  source.start(at, from, GRAIN * 2);
+}
+
 function playStep(deck, step, at) {
-  const { track, gain: out } = deck;
-  const sixteenth = 15 / track.bpm;
+  if (deck.track.file) return playGrain(deck, step, at);
+  const { track, gain: out, sixteenth } = deck;
   const inBar = step % 16;
   const bar = Math.floor(step / 16);
   const chord = track.chords[bar % 4];
   if (track.kick.includes(inBar)) {
     tone(out, "sine", 130, at, 0.32, 0.75, 2000).frequency.exponentialRampToValueAtTime(42, at + 0.12);
+  }
+  if (track.soft) { // de fondo para los vídeos: solo acordes y unas notas sueltas
+    if (inBar === 0) for (const note of chord) tone(out, "triangle", hertz(note), at, sixteenth * 18, 0.09, 1100);
+    if (inBar % 8 === 4) tone(out, "sine", hertz(chord[track.lead[(inBar / 4 + bar) % 8]] + 12), at, sixteenth * 7, 0.1, 2400);
+    return;
   }
   if (inBar === 4 || inBar === 12) hit(out, at, 0.22, 0.16, 1800);
   if (inBar % 2 === 0) hit(out, at, inBar % 4 ? 0.13 : 0.06, 0.05, 7500);
@@ -99,13 +146,34 @@ function playStep(deck, step, at) {
   }
 }
 
+const duration = () => queue[current].length;
+const ready = (track) => !track.file || track.buffer;
+
+// El tema de orquesta se descarga solo si alguien lo va a escuchar
+function load(track) {
+  if (!track.file || track.buffer) return Promise.resolve();
+  track.request ??= fetch(track.file)
+    .then((answer) => (answer.ok ? answer.arrayBuffer() : Promise.reject(new Error(answer.statusText))))
+    .then((data) => audio.decodeAudioData(data))
+    .then((buffer) => { track.buffer = buffer; })
+    .finally(() => { track.request = null; });
+  return track.request;
+}
+
 function startDeck(index, position, fade) {
   const now = audio.currentTime + 0.05;
-  const track = TRACKS[index];
+  const track = queue[index];
   const gain = audio.createGain();
-  gain.connect(input);
-  const sixteenth = 15 / track.bpm;
-  const deck = { track, gain, start: now - position, step: Math.ceil(position / sixteenth), sixteenth };
+  const trim = new GainNode(audio, { gain: track.level ?? 1 });
+  gain.connect(trim).connect(input);
+  const whole = track.file && rate === 1;
+  const sixteenth = whole ? 0 : track.file ? GRAIN : 15 / track.bpm / rate;
+  const deck = { track, gain, trim, rate, start: now - position / rate, step: sixteenth && Math.ceil(position / rate / sixteenth), sixteenth };
+  if (whole) {
+    deck.source = new AudioBufferSourceNode(audio, { buffer: track.buffer });
+    deck.source.connect(gain);
+    deck.source.start(now, position);
+  }
   for (const old of decks) {
     old.gain.gain.cancelScheduledValues(0);
     if (fade) {
@@ -120,6 +188,7 @@ function startDeck(index, position, fade) {
   decks.push(deck);
   current = index;
   showTrack();
+  if (queue[following()]) load(queue[following()]).catch(() => {});
 }
 
 const curve = (shape) => Float32Array.from({ length: 64 }, (_, i) => Math.max(0, shape((i / 63) * (Math.PI / 2))));
@@ -130,16 +199,23 @@ function schedule() {
   const active = decks[decks.length - 1];
   const fade = Number($("fade").value);
   // La siguiente entra justo al final o, con fundido, unos segundos antes.
-  if (position() >= LENGTH - fade - 0.05) startDeck((current + 1) % TRACKS.length, 0, fade);
+  const left = (duration() - position()) / active.rate;
+  const next = following();
+  if (next >= 0 && ready(queue[next]) ? left <= fade + 0.05 : left <= 0.05) {
+    if (next < 0) return stopPlayback();
+    if (!ready(queue[next])) return void play(next, 0);
+    startDeck(next, queue[next].saved?.() ?? 0, fade);
+  }
   for (const deck of decks) {
-    const end = Math.min(deck.until ?? Infinity, deck.start + LENGTH);
+    if (deck.source) continue;
+    const end = Math.min(deck.until ?? Infinity, deck.start + deck.track.length / deck.rate);
     for (let at; (at = deck.start + deck.step * deck.sixteenth) < horizon && at < end; deck.step++) {
       playStep(deck, deck.step, Math.max(at, audio.currentTime));
     }
   }
   decks = decks.filter((deck) => {
     const alive = !(deck.until < audio.currentTime - 1);
-    if (!alive) deck.gain.disconnect();
+    if (!alive) silence(deck);
     return alive;
   });
   if (active !== decks[decks.length - 1]) drawWaves();
@@ -147,30 +223,70 @@ function schedule() {
 
 function position() {
   const deck = decks[decks.length - 1];
-  return deck ? Math.max(0, Math.min(LENGTH, audio.currentTime - deck.start)) : offset;
+  return deck ? Math.max(0, Math.min(duration(), (audio.currentTime - deck.start) * deck.rate)) : offset;
 }
 
 // ---------- Controles ----------
+
+function silence(deck) {
+  deck.source?.stop();
+  deck.trim.disconnect();
+}
 
 function clearDecks() {
   for (const deck of decks) {
     deck.gain.gain.cancelScheduledValues(0);
     deck.gain.gain.value = 0;
-    deck.gain.disconnect();
+    silence(deck);
   }
   decks = [];
 }
 
-async function play(index = current, from = null) {
+let request = 0; // solo cuenta la última orden mientras algo se descarga
+
+async function play(index = current, from = null, also = null) {
   if (!audio) setup();
+  const turn = (request += 1);
+  loading = false;
   await audio.resume();
+  const needed = [queue[index], also].filter((track) => track && !ready(track));
+  if (needed.length) {
+    if (playing) await pausePlayback();
+    clearDecks();
+    offset = from ?? offset;
+    current = index;
+    loading = true;
+    showTrack();
+    showState();
+    try {
+      await Promise.all(needed.map(load));
+    } catch {
+      if (!ready(queue[index])) { // sin conexión: una que no necesite descarga
+        index = queue.findIndex(ready);
+        if (index < 0) { queue = TRACKS; index = TRACKS.findIndex(ready); }
+        from = 0;
+      }
+    }
+    if (turn !== request) return;
+    loading = false;
+    from ??= offset;
+    await audio.resume();
+  }
   playing = true;
   if (from !== null || !decks.length) startDeck(index, from ?? offset, 0);
   schedule();
   showState();
 }
 
+function cancelLoading() {
+  if (!loading) return;
+  request += 1;
+  loading = false;
+  showState();
+}
+
 async function pausePlayback() {
+  cancelLoading();
   if (!playing) return;
   playing = false;
   showState();
@@ -179,6 +295,7 @@ async function pausePlayback() {
 
 function stopPlayback() {
   if (!audio) return;
+  cancelLoading();
   playing = false;
   clearDecks();
   offset = 0;
@@ -187,8 +304,8 @@ function stopPlayback() {
 }
 
 function change(step) {
-  const index = (current + step + TRACKS.length) % TRACKS.length;
-  if (playing) play(index, 0);
+  const index = (current + step + queue.length) % queue.length;
+  if (playing || loading) play(index, 0);
   else {
     clearDecks();
     offset = 0;
@@ -199,7 +316,7 @@ function change(step) {
 }
 
 const actions = {
-  toggle: () => (playing ? pausePlayback() : play()),
+  toggle: () => (playing || loading ? pausePlayback() : play()),
   play: () => play(),
   pause: pausePlayback,
   stop: stopPlayback,
@@ -212,16 +329,25 @@ function showState() {
   for (const button of document.querySelectorAll('[data-do="toggle"]')) {
     button.querySelector("use").setAttribute("href", playing ? "#i-pause" : "#i-play");
     const label = button.querySelector("[data-label]");
-    if (label) label.textContent = playing ? TEXT.pause : TEXT.start;
-    else button.setAttribute("aria-label", playing ? TEXT.pausing : TEXT.play);
+    if (label) label.textContent = loading ? TEXT.loading : playing ? TEXT.pause : TEXT.start;
+    else button.setAttribute("aria-label", loading ? TEXT.loading : playing ? TEXT.pausing : TEXT.play);
   }
   requestDraw();
+  changed("state");
 }
 
+const coverOf = (text) => {
+  const hue = [...text].reduce((sum, letter) => sum + letter.codePointAt(0) * 7, 0) % 360;
+  return `linear-gradient(135deg, hsl(${hue} 34% 38%), hsl(${(hue + 40) % 360} 46% 19%))`;
+};
+
 function showTrack() {
-  $("title").textContent = named(TRACKS[current].title);
-  $("cover").textContent = named(TRACKS[current].title)[0];
-  $("cover").classList.toggle("second", current === 1);
+  const track = queue[current];
+  $("title").textContent = named(track.title);
+  $("artist").textContent = track.artist ?? TEXT.made;
+  $("cover").textContent = named(track.title)[0];
+  $("cover").style.background = coverOf(named(track.album ?? track.title));
+  changed("track");
 }
 
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -229,9 +355,9 @@ let seeking = false;
 
 function showTime() {
   const now = position();
-  $("time").textContent = `${clock(now)} / ${clock(LENGTH)}`;
+  $("time").textContent = `${clock(now)} / ${clock(duration())}`;
   if (!seeking) {
-    $("seek").value = (now / LENGTH) * 1000;
+    $("seek").value = (now / duration()) * 1000;
     fill($("seek"));
   }
 }
@@ -242,13 +368,41 @@ function fill(range) {
 }
 
 function applyVolume() {
-  if (master) master.gain.setTargetAtTime(($("volume").value / 100) ** 2, audio.currentTime, 0.02);
+  if (master) master.gain.setTargetAtTime(muted ? 0 : (level / 100) ** 2, audio.currentTime, 0.02);
+}
+
+function setVolume(value) {
+  level = value;
+  $("volume").value = Math.min(100, value);
+  fill($("volume"));
+  applyVolume();
+  changed("volume");
 }
 
 function applyEqualizer() {
-  if (!audio) return;
-  preamp.gain.setTargetAtTime(10 ** (-Math.max(0, ...gains) / 20), audio.currentTime, 0.02);
-  filters.forEach((filter, i) => filter.gain.setTargetAtTime(gains[i], audio.currentTime, 0.02));
+  if (audio) {
+    if (filters?.length !== eq.count) {
+      preamp.disconnect();
+      filters?.forEach((filter) => filter.disconnect());
+      filters = eq.freqs.map((frequency) => new BiquadFilterNode(audio, { type: "peaking", frequency, Q: { 10: 1.4, 15: 2.1, 31: 4.3 }[eq.count] }));
+      [preamp, ...filters, analyser].reduce((from, to) => from.connect(to));
+    }
+    const lower = eq.auto ? Math.max(0, ...eq.gains) : 0;
+    preamp.gain.setTargetAtTime(eq.on ? 10 ** ((eq.preamp - lower) / 20) : 1, audio.currentTime, 0.02);
+    filters.forEach((filter, i) => filter.gain.setTargetAtTime(eq.on ? eq.gains[i] : 0, audio.currentTime, 0.02));
+  }
+  changed("equalizer");
+}
+
+/** La misma curva con otra cantidad de bandas. */
+function convert(gains, from, to) {
+  if (from === to) return [...gains];
+  return to.map((frequency) => {
+    const after = from.findIndex((other) => other >= frequency);
+    if (after < 1) return gains[after < 0 ? gains.length - 1 : 0];
+    const part = Math.log2(frequency / from[after - 1]) / Math.log2(from[after] / from[after - 1]);
+    return Math.round((gains[after - 1] + (gains[after] - gains[after - 1]) * part) * 2) / 2;
+  });
 }
 
 // ---------- Ecualizador ----------
@@ -259,7 +413,11 @@ const bandInputs = BANDS.map((frequency, i) => {
   label.innerHTML = `<b>0</b><span class="track"><input type="range" min="-12" max="12" value="0" aria-label="${name} Hz"></span>${name}`;
   $("bands").append(label);
   const range = label.querySelector("input");
-  range.addEventListener("input", () => { gains[i] = Number(range.value); showGains(); });
+  range.addEventListener("input", () => {
+    const gains = convert(eq.gains, eq.freqs, BANDS);
+    gains[i] = Number(range.value);
+    setGains(gains);
+  });
   return range;
 });
 for (const name of Object.keys(PRESETS)) {
@@ -267,11 +425,17 @@ for (const name of Object.keys(PRESETS)) {
   button.type = "button";
   button.textContent = named(name);
   button.dataset.preset = name;
-  button.addEventListener("click", () => { gains = [...PRESETS[name]]; showGains(); });
+  button.addEventListener("click", () => setGains([...PRESETS[name]]));
   $("presets").append(button);
 }
 
+function setGains(gains, count = 10, freqs = BANDS) {
+  Object.assign(eq, { on: true, gains, count, freqs });
+  showGains();
+}
+
 function showGains() {
+  const gains = eq.on ? convert(eq.gains, eq.freqs, BANDS) : [...PRESETS.Plano];
   bandInputs.forEach((range, i) => {
     range.value = gains[i];
     fill(range);
@@ -386,8 +550,8 @@ function drawWaves() {
   if (playing) {
     const now = position();
     const fading = decks.length > 1 && decks[decks.length - 2].until > audio.currentTime;
-    const at = now > LENGTH / 2 && !fading ? now - LENGTH + middle + fade / 2 : now + begin;
-    if (at > 0 && at < span) {
+    const at = now > duration() / 2 && !fading ? now - duration() + middle + fade / 2 : now + begin;
+    if (rate === 1 && at > 0 && at < span) {
       context.fillStyle = color("--text");
       context.fillRect(toX(at) - 1, 0, 2, height);
     }
@@ -414,24 +578,29 @@ for (const range of document.querySelectorAll('input[type="range"]')) {
   fill(range);
   range.addEventListener("input", () => fill(range));
 }
-$("volume").addEventListener("input", applyVolume);
+$("volume").addEventListener("input", () => setVolume(Number($("volume").value)));
 $("seek").addEventListener("input", () => { seeking = true; });
-$("seek").addEventListener("change", () => {
-  seeking = false;
-  const target = ($("seek").value / 1000) * (LENGTH - 0.5);
+function seekTo(seconds) {
+  const target = Math.min(Math.max(0, seconds), duration() - 0.5);
   if (playing) play(current, target);
   else {
     clearDecks();
     offset = target;
     showTime();
   }
+  changed("seek");
+}
+$("seek").addEventListener("change", () => {
+  seeking = false;
+  seekTo(($("seek").value / 1000) * duration());
 });
 $("fade").addEventListener("input", () => {
   const seconds = Number($("fade").value);
   $("fade-value").textContent = seconds ? `${seconds} ${TEXT.seconds}` : TEXT.gapless;
   drawWaves();
+  changed("fade");
 });
-$("hear-fade").addEventListener("click", () => play(current, LENGTH - Number($("fade").value) - 3));
+$("hear-fade").addEventListener("click", () => play(current, duration() - Number($("fade").value) - 3, queue[following()]));
 
 function setTheme(name) {
   document.documentElement.dataset.theme = name;
@@ -441,6 +610,7 @@ function setTheme(name) {
   }
   document.querySelector('meta[name="theme-color"]').content = color("--panel");
   try { localStorage.setItem("tema", name); } catch { /* sin almacenamiento: no se recuerda */ }
+  changed("theme");
   drawWaves();
   drawSpectrum(performance.now());
   requestDraw();
@@ -468,3 +638,19 @@ if (saved && document.querySelector(`[data-theme-name="${CSS.escape(saved)}"]`))
 showGains();
 drawWaves();
 requestDraw();
+
+// Lo que usa la simulación del programa (demo.js)
+const Sonido = {
+  tracks: TRACKS, eq, convert, play, seekTo, setVolume, setGains, showGains, coverOf, named, clock, color,
+  pause: pausePlayback,
+  stop: stopPlayback,
+  position,
+  state: () => ({ track: queue[current], index: current, playing, loading, level, muted, rate, fade: Number($("fade").value), active: playing || loading || offset > 0 || decks.length > 0 }),
+  setQueue(list, index, follow) { queue = list; current = index; following = follow; },
+  reload(from) { clearDecks(); offset = from; showTrack(); showTime(); },
+  setRate(value) { const now = position(); rate = value; if (playing) play(current, now); else if (decks.length) { clearDecks(); offset = now; } changed("rate"); },
+  setMuted(on) { muted = on; applyVolume(); changed("volume"); },
+  setSurround(on) { if (!audio) setup(); cross.gain.setTargetAtTime(on ? 0.45 : 0, audio.currentTime, 0.05); },
+  setFade(seconds) { $("fade").value = seconds; fill($("fade")); $("fade").dispatchEvent(new Event("input")); },
+  analysers: () => ({ analyser, sides }),
+};

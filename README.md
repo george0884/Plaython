@@ -220,6 +220,8 @@ Cómo se arman y publican los paquetes: [empaquetado/LEEME.md](empaquetado/LEEME
 
 La web está en `docs/`, sin dependencias ni compilación. Para verla en local:
 `python3 -m http.server -d docs`.
+La simulación de la ventana usa los menús, textos, iconos y temas del programa: si cambian, `xvfb-run -a python3
+empaquetado/demo-web.py` los pone al día.
 
 ## Errores e ideas
 

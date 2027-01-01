@@ -73,6 +73,11 @@ Las portadas son de sus autores y sellos. Plaython las baja para mostrarlas en t
 
 Los iconos, el logotipo y las carátulas de ejemplo son propios de Plaython.
 
+«Leyenda», el tema orquestal de la demostración, es una composición original de Plaython (partitura en
+`empaquetado/leyenda.mid`). Está tocada con los instrumentos de
+[MuseScore General](https://packages.ubuntu.com/noble/musescore-general-soundfont) (MIT, con partes CC0 y de dominio
+público): © S. Christian Collins, Michael Cowgill y Frank Wen, entre otros.
+
 ## Marcas
 
 Este proyecto **no está afiliado ni respaldado** por Dolby, DTS, Microsoft, Winamp, VideoLAN, Qt, mpv, MetaBrainz ni
