@@ -578,3 +578,25 @@ def test_sound_buttons_next_to_the_controls(make_window, music, dolby, tmp_path)
     window.settings.remove("passthrough_dolby")
     window = make_window()
     assert window._passthrough == {"dolby": "optical", "dts": "hdmi"}
+
+
+def test_privacy_matches_how_it_was_installed(make_window, monkeypatch):
+    shown = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: shown.append(box.text()))
+    window = make_window()
+    for channel in ("apt", "appimage"):
+        monkeypatch.setattr("plaython.updates.channel", lambda channel=channel: channel)
+        window.privacy()
+    assert all("no recoge datos" in text and "MusicBrainz" in text for text in shown)
+    assert ["una vez al día" in text for text in shown] == [False, True]
+
+
+def test_shows_the_memory_in_use(make_window):
+    window = make_window()
+    label, number, unit = window.memory_label.text().split()
+    assert (label, unit) == ("RAM", "MB") and 20 < int(number) < 4000
+    assert window.memory_label.isVisible()
+    window.memory_label.clear()
+    wait_for(lambda: window.memory_label.text())
+    window.toggle_mini()
+    assert not window.memory_label.isVisible()

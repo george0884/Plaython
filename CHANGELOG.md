@@ -2,6 +2,11 @@
 
 Las versiones de **Plaython**. Los números siguen [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.8.1] — 2027-01-01
+
+- Abajo a la derecha se ve la memoria RAM que usa Plaython.
+- **Ayuda → Privacidad** explica que Plaython no recoge datos, a qué se conecta y cómo apagarlo.
+
 ## [0.8.0] — 2026-12-30
 
 - Botones **EQ**, **Surround**, **Dolby** y **DTS** junto a los controles de reproducción. Se iluminan cuando están

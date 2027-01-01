@@ -100,9 +100,31 @@ PASSTHROUGH_NAMES = {
 }
 ATMOS_NAMES = {"hdmi": "Directo al receptor por HDMI (con Atmos)"}
 CREDITS = "https://github.com/george0884/Plaython/blob/main/CREDITOS.md"
+PRIVACY = """<b>Plaython no recoge datos.</b> No tiene métricas, publicidad, cuentas ni rastreadores. Tu biblioteca,
+tus listas y tus ajustes se quedan en tu equipo.
+<br><br>Por su cuenta, solo se conecta a internet para esto, y se puede apagar:
+<ul>
+<li><b>Carátulas que faltan:</b> envía el artista y el álbum (o el título) a MusicBrainz, y baja la imagen de Cover Art
+Archive. Se apaga en <b>Ver → Buscar carátulas en internet</b>.</li>
+{updates}</ul>
+Como en cualquier conexión, esos servicios ven tu dirección IP y la versión de Plaython. Si abres una dirección de
+internet para reproducirla, Plaython se conecta a ella.
+<br><br>Para saber cuánto se usa, el autor solo mira los contadores públicos de descargas de GitHub y Launchpad."""
+PRIVACY_UPDATES = """<li><b>Versiones nuevas:</b> pregunta a GitHub, una vez al día, cuál es la última. Se apaga en
+<b>Ayuda → Avisar de versiones nuevas</b>.</li>
+"""
 CODEC_FAMILY_NAMES = {"dolby": "Dolby", "dts": "DTS"}
 CROSSFADES = {"No (sin pausas)": 0, **{f"{seconds} segundos": seconds for seconds in (2, 4, 6, 8, 12)}}
 SLEEP = {"No": 0, "Al acabar la pista": -1, "15 minutos": 15, "30 minutos": 30, "1 hora": 60, "2 horas": 120}
+
+
+def memory_in_use() -> int:
+    """Memoria RAM que ocupa Plaython, en MB, como la cuentan htop y ps; 0 si no se puede saber."""
+    try:
+        status = Path("/proc/self/status").read_text()
+        return round(int(status.split("VmRSS:")[1].split()[0]) / 1024)
+    except (OSError, IndexError, ValueError):
+        return 0
 
 
 class ScanThread(QThread):
@@ -289,6 +311,11 @@ class MainWindow(QMainWindow):
         self.version_label.setObjectName("version")
         self.version_label.setToolTip("Versión de Plaython")
         self.version_label.setOpenExternalLinks(True)
+        # La memoria, abajo a la derecha
+        self.memory_label = QLabel()
+        self.memory_label.setObjectName("memory")
+        self.memory_label.setToolTip("Memoria RAM que usa Plaython")
+        self.statusBar().addPermanentWidget(self.memory_label)
         left = QWidget()
         side = QVBoxLayout(left)
         side.setContentsMargins(0, 0, 0, 0)
@@ -583,6 +610,7 @@ class MainWindow(QMainWindow):
             notify = self._action(menu, "Avisar de versiones nuevas", self.set_update_notices, checkable=True)
             notify.setChecked(self.settings.value("update_notices", True, type=bool))
             menu.addSeparator()
+        self._action(menu, "Privacidad", self.privacy)
         self._action(menu, "Acerca de Plaython", self.about)
 
     def _connect(self) -> None:
@@ -638,6 +666,10 @@ class MainWindow(QMainWindow):
 
         self._hide_timer = QTimer(self, singleShot=True, interval=2500)
         self._hide_timer.timeout.connect(self._hide_controls)
+        self._memory_timer = QTimer(self, interval=2000)
+        self._memory_timer.timeout.connect(self._show_memory)
+        self._memory_timer.start()
+        self._show_memory()
         self._cover_timer = QTimer(self, interval=0)
         self._cover_timer.timeout.connect(self._load_next_cover)
 
@@ -1579,6 +1611,18 @@ class MainWindow(QMainWindow):
                 f'Plaython {__version__}<br><a style="color:{theme["accent"]}" href="{updates.DOWNLOADS}">'
                 f"Hay una versión nueva: {html.escape(version)}</a>"
             )
+
+    def _show_memory(self) -> None:
+        if not self.isMinimized() and (used := memory_in_use()):
+            self.memory_label.setText(f"RAM {used} MB")
+
+    def privacy(self) -> None:
+        own_updates = updates.channel() != "apt"  # con apt no pregunta nada: avisa el propio sistema
+        box = QMessageBox(self)
+        box.setWindowTitle("Privacidad")
+        box.setTextFormat(Qt.TextFormat.RichText)
+        box.setText(PRIVACY.format(updates=PRIVACY_UPDATES if own_updates else ""))
+        box.exec()
 
     def about(self) -> None:
         QMessageBox.about(
