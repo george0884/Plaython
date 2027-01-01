@@ -34,7 +34,7 @@ class _Root(QDBusAbstractAdaptor):
 
     @Slot()
     def Quit(self):
-        self._window.close()
+        self._window.close()  # con el bloqueo para niños puesto, no se cierra
 
 
 @ClassInfo({"D-Bus Interface": PLAYER_INTERFACE})
@@ -55,6 +55,8 @@ class _Player(QDBusAbstractAdaptor):
         track = self._player.current
         if not track:
             return {"mpris:trackid": QDBusObjectPath("/org/mpris/MediaPlayer2/TrackList/NoTrack")}
+        if track.get("private"):  # ni el título ni nada: lo muestran el panel y la pantalla de bloqueo
+            track = {**track, "title": tr("Privado"), "artist": "", "album": "", "path": "privado://"}
         path = track["path"]
         return {
             "mpris:trackid": QDBusObjectPath(f"/org/plaython/track/{self._player.queue.index}"),
@@ -65,14 +67,21 @@ class _Player(QDBusAbstractAdaptor):
             "xesam:url": path if is_url(path) else QUrl.fromLocalFile(path).toString(),
         }
 
+    def _free(self) -> bool:
+        """Con el bloqueo para niños puesto, las teclas multimedia tampoco hacen nada."""
+        return not self._window.kids.active
+
     def _set_volume(self, value: float) -> None:
-        self._window.set_volume(round(value * 100))
+        if self._free():
+            self._window.set_volume(round(value * 100))
 
     def _set_shuffle(self, value: bool) -> None:
-        self._window.set_shuffle(value)
+        if self._free():
+            self._window.set_shuffle(value)
 
     def _set_loop(self, value: str) -> None:
-        self._window.set_repeat(next((k for k, v in LOOP.items() if v == value), REPEAT_OFF))
+        if self._free():
+            self._window.set_repeat(next((k for k, v in LOOP.items() if v == value), REPEAT_OFF))
 
     PlaybackStatus = Property(str, status)
     LoopStatus = Property(str, lambda self: LOOP[self._player.queue.repeat], _set_loop)
@@ -92,39 +101,48 @@ class _Player(QDBusAbstractAdaptor):
 
     @Slot()
     def Play(self):
-        self._player.play()
+        if self._free():
+            self._player.play()
 
     @Slot()
     def Pause(self):
-        self._player.pause()
+        if self._free():
+            self._player.pause()
 
     @Slot()
     def PlayPause(self):
-        self._player.toggle()
+        if self._free():
+            self._player.toggle()
 
     @Slot()
     def Stop(self):
-        self._player.stop()
+        if self._free():
+            self._player.stop()
 
     @Slot()
     def Next(self):
-        self._player.next()
+        if self._free():
+            self._player.next()
 
     @Slot()
     def Previous(self):
-        self._player.previous()
+        if self._free():
+            self._player.previous()
 
     @Slot("qlonglong")
     def Seek(self, offset):
-        self._player.engine.seek(self._player.engine.position + offset / 1_000_000)
+        if self._free():
+            self._player.engine.seek(self._player.engine.position + offset / 1_000_000)
 
     @Slot(QDBusObjectPath, "qlonglong")
     def SetPosition(self, _track, position):
-        self._player.engine.seek(position / 1_000_000)
+        if self._free():
+            self._player.engine.seek(position / 1_000_000)
 
     @Slot(str)
     def OpenUri(self, uri):
-        self._window.open_paths([uri])
+        if self._free():
+            self._window.open_paths([uri])
 
 
 class Desktop(QObject):

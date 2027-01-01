@@ -14,7 +14,7 @@ mkdir -p "$docs/plaython" "$docs/licencias-comunes"
 cp "$raiz/LICENSE" "$raiz/CREDITOS.md" "$raiz"/empaquetado/licencias/*.txt "$docs/plaython/"
 cp -L /usr/share/common-licenses/* "$docs/licencias-comunes/"
 # Lo que viene de PyPI trae las suyas; PyInstaller pone el programa de arranque
-for d in "$vendor"/*.dist-info "$venv"/lib/python3*/site-packages/pyinstaller-*.dist-info; do
+for d in "$vendor"/*.dist-info "$venv"/lib/python3*/site-packages/{pyinstaller,cryptography,cffi,pycparser}-*.dist-info; do
     destino="$docs/$(basename "$d" .dist-info)"
     mkdir -p "$destino"
     cp "$d/METADATA" "$destino/"
@@ -26,7 +26,7 @@ done
 # El resto son bibliotecas de Ubuntu: de qué paquete sale cada una
 # Solo en las carpetas del sistema: programas como los navegadores traen en /opt copias con el mismo nombre
 find "$app" -name '*.so*' -type f -not -path '*/PySide6/*' -not -path '*/shiboken6/*' -printf '%f\n' | sort -u \
-    | grep -vE '^(libQt6|libpyside6|libshiboken6)|^libicu[a-z0-9]+\.so\.73$' > "$trabajo/archivos"
+    | grep -vE '^(libQt6|libpyside6|libshiboken6|_rust\.abi3|_cffi_backend)|^libicu[a-z0-9]+\.so\.73$' > "$trabajo/archivos"
 sed 's|^|*/|' "$trabajo/archivos" | xargs dpkg-query -S 2> /dev/null \
     | grep -E '^[^ ]+(, [^ ]+)*: /(usr/)?lib/(x86_64-linux-gnu|python3[.0-9]*)/' > "$trabajo/duenos" || true
 : > "$trabajo/paquetes"
@@ -67,9 +67,10 @@ PySide6 y Shiboken $qt    https://download.qt.io/official_releases/QtForPython/p
 EOF
     while IFS='=' read -r nombre _ resto; do
         case $nombre in
-            mpv | mutagen) echo "$nombre ${resto%% *} (Python)    https://pypi.org/project/$nombre/${resto%% *}/#files" ;;
+            mpv | mutagen | cryptography | cffi | pycparser) echo "$nombre ${resto%% *} (Python)    https://pypi.org/project/$nombre/${resto%% *}/#files" ;;
         esac
-    done < "$raiz/empaquetado/dependencias.txt"
+    done < <(cat "$raiz"/empaquetado/dependencias{,-appimage}.txt)
+    echo "  (cryptography incluye OpenSSL y bibliotecas de Rust: versiones y licencias en usr/share/doc/cryptography-*/sboms)"
     pyi=$(basename "$venv"/lib/python3*/site-packages/pyinstaller-*.dist-info .dist-info | cut -d- -f2)
     cat << EOF
 PyInstaller $pyi    https://pypi.org/project/pyinstaller/$pyi/#files

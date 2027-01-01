@@ -1,12 +1,33 @@
 """Piezas de la interfaz: iconos, vídeo, controles y modelo de pistas."""
 
 import mpv
-from PySide6.QtCore import QAbstractTableModel, QByteArray, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import (
+    QAbstractTableModel,
+    QByteArray,
+    QEasingCurve,
+    QPropertyAnimation,
+    QRectF,
+    QSize,
+    Qt,
+    Signal,
+)
 from PySide6.QtGui import QColor, QFont, QIcon, QImage, QLinearGradient, QOpenGLContext, QPainter, QPixmap
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QFrame, QLabel, QSlider, QStyle, QStyleOptionSlider, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QSlider,
+    QStyle,
+    QStyleOptionSlider,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
+from . import lyrics
 from .i18n import N_, tr
 from .library import matches
 from .media import format_time
@@ -24,7 +45,11 @@ QTreeWidget, QListWidget, QTableView { background: @panel; border: none; outline
     alternate-background-color: @stripe; selection-background-color: @select; selection-color: @seltext; }
 QTreeWidget::item { padding: 5px 2px; }
 QLabel#memory { background: transparent; color: @muted; font-size: 8pt; padding: 0 10px; }
+QLabel#private { background: transparent; color: @accent; font-size: 8pt; font-weight: 600; padding: 0 10px; }
 QLabel#version { background: @panel; color: @muted; font-size: 8pt; padding: 4px 10px 6px; }
+QListWidget#lyrics { background: #0b0e12; font-size: 13pt; padding: 12px; }
+QListWidget#lyrics::item { padding: 3px; }
+QListWidget#lyrics::item:hover { background: #171d26; border-radius: 6px; }
 QFrame#preview { background: @base; border: 1px solid @line; border-radius: 6px; }
 QLabel#sound { color: @accent; border: 1px solid @accent; border-radius: 4px; font-size: 7pt; padding: 0 4px; }
 QLabel#quality { color: @muted; font-size: 7pt; }
@@ -276,6 +301,8 @@ _SHAPES = {
     "float": '<path d="M3 5h18v14H3z" fill="none" stroke="C" stroke-width="2"/><path d="M11 12h8v5h-8z"/>',
     "forward": '<path d="M10 5l7 7-7 7" fill="none" stroke="C" stroke-width="2.5"/>',
     "expand": '<path d="M7 10l5-5 5 5M7 14l5 5 5-5" fill="none" stroke="C" stroke-width="2"/>',
+    "folder": '<path d="M3 5h7l2 3h9v11H3z"/>',
+    "lock": '<path d="M5 11h14v10H5z"/><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="C" stroke-width="2"/>',
     "back": '<path d="M14 5l-7 7 7 7" fill="none" stroke="C" stroke-width="2.5"/>',
 }
 
@@ -373,6 +400,8 @@ class VideoWidget(QOpenGLWidget):
     wheel_turned = Signal(int)  # muescas: positivo hacia arriba
     dragged = Signal(float)  # fracción del ancho recorrida desde donde se pulsó
     drag_ended = Signal()
+    clicked = Signal(float, float)  # en fracciones del ancho y del alto; para los menús de los discos
+    moved = Signal(float, float)
     _frame_ready = Signal()
 
     def __init__(self, player: mpv.MPV, parent=None):
@@ -438,8 +467,12 @@ class VideoWidget(QOpenGLWidget):
         if event.button() == Qt.MouseButton.LeftButton:
             self._pressed = event.position()
 
+    def _fraction(self, event) -> tuple[float, float]:
+        return event.position().x() / max(1, self.width()), event.position().y() / max(1, self.height())
+
     def mouseMoveEvent(self, event) -> None:
         if self._pressed is None:
+            self.moved.emit(*self._fraction(event))
             return
         offset = event.position() - self._pressed
         if not self._dragging:
@@ -454,6 +487,8 @@ class VideoWidget(QOpenGLWidget):
             if self._dragging:
                 self._dragging = False
                 self.drag_ended.emit()
+            else:
+                self.clicked.emit(*self._fraction(event))
 
 
 class ClickLabel(QLabel):
@@ -521,6 +556,73 @@ class CoverWidget(QWidget):
 
     def mouseDoubleClickEvent(self, event) -> None:
         self.double_clicked.emit()
+
+
+class LyricsView(QListWidget):
+    """La letra de la canción. Si está sincronizada, sigue la música y se puede tocar una línea para ir a ella."""
+
+    line_chosen = Signal(float)
+
+    def __init__(self, parent=None):
+        super().__init__(parent, objectName="lyrics")
+        self._lines: list[lyrics.Line] = []
+        self._current = -1
+        self.setWordWrap(True)
+        self.setTextElideMode(Qt.TextElideMode.ElideNone)
+        self.setSelectionMode(QListWidget.SelectionMode.NoSelection)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.setSpacing(3)
+        self.setMouseTracking(True)
+        self.setAccessibleName(tr("Letra de la canción"))
+        self._glide = QPropertyAnimation(self.verticalScrollBar(), b"value", self)
+        self._glide.setDuration(350)
+        self._glide.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self.itemClicked.connect(self._on_clicked)
+
+    @property
+    def synced(self) -> bool:
+        return bool(self._lines) and self._lines[0][0] is not None
+
+    def set_lines(self, lines: list) -> None:
+        self._glide.stop()
+        self.clear()
+        self._lines, self._current = lines, -1
+        for _, text in lines:
+            item = QListWidgetItem(text or ("♪" if lines[0][0] is not None else " "), self)
+            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            item.setForeground(QColor("#6f7f92" if self.synced else "#dfe6ee"))
+        self.setCursor(Qt.CursorShape.PointingHandCursor if self.synced else Qt.CursorShape.ArrowCursor)
+        self.scrollToTop()
+
+    def follow(self, position: float) -> None:
+        if not self.synced:
+            return
+        line = lyrics.line_at(self._lines, position)
+        if line == self._current:
+            return
+        # Solo cambia el color: en negrita ocuparía más y movería las demás líneas
+        for row, color in ((self._current, "#6f7f92"), (line, "#ffffff")):
+            if item := self.item(row):
+                item.setForeground(QColor(color))
+        self._current = line
+        if not self.underMouse():  # mientras se lee otra parte con el ratón encima, no se mueve
+            self.center()
+
+    def center(self) -> None:
+        if item := self.item(max(0, self._current)):
+            bar, place = self.verticalScrollBar(), self.visualItemRect(item)
+            self._glide.stop()
+            self._glide.setStartValue(bar.value())
+            self._glide.setEndValue(bar.value() + place.center().y() - self.viewport().height() // 2)
+            self._glide.start()
+
+    def _on_clicked(self, item: QListWidgetItem) -> None:
+        start = self._lines[self.row(item)][0]
+        if start is not None:
+            self.line_chosen.emit(start)
 
 
 class ClickSlider(QSlider):

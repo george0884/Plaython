@@ -144,10 +144,20 @@ class Deck(QObject):
             osc=False,
             **options,
         )
+        self.disc_menus = self._knows("disc-menu")  # los menús propios de DVD y Blu-ray: desde mpv 0.42
+        if self.disc_menus:
+            self.mpv.observe_property("disc-menu-active", lambda _, on: self._emit("disc-menu", bool(on)))
         for name in ("time-pos", "duration", "pause", "track-list", "audio-params"):
             self.mpv.observe_property(name, self._emit)
         self.mpv.event_callback("file-loaded")(lambda _: self._emit("loaded", True))
         self.mpv.event_callback("end-file")(self._on_end)
+
+    def _knows(self, option: str) -> bool:
+        try:
+            self.mpv[option]
+        except (AttributeError, ValueError):
+            return False
+        return True
 
     def _emit(self, name: str, value) -> None:
         if not self.closed and value is not None:
@@ -209,6 +219,8 @@ class Engine(QObject):
     failed = Signal()
     loaded = Signal()
     tracks_changed = Signal()
+    devices_changed = Signal()  # se conectó o se quitó una salida de sonido
+    disc_menu_changed = Signal(bool)  # el disco muestra su menú
 
     def __init__(self, parent=None, **options):
         super().__init__(parent)
@@ -221,6 +233,13 @@ class Engine(QObject):
         self._surround = ""
         self._boost = ""
         self._passthrough = {"dolby": "", "dts": ""}
+        self._device = "auto"
+        self._gain_steps: list[float] = []
+        self._gain_timer = QTimer(self, interval=60)
+        self._gain_timer.timeout.connect(self._gain_step)
+        self.disc_menu = False
+        plain = self.decks[0].mpv["sub-ass-override"]
+        self.ass_override = {True: "yes", False: "no"}.get(plain, plain)  # cada versión de mpv trae el suyo
         self._queued: str | None = None  # siguiente pista, ya precargada en el plato activo
         self._fade_seconds = 0.0
         self._fade_done = 0.0
@@ -240,6 +259,7 @@ class Engine(QObject):
         }
         for deck in self.decks:
             deck.event.connect(self._on_event)
+        self.decks[0].mpv.observe_property("audio-device-list", self.decks[0]._emit)
 
     @property
     def mpv(self) -> mpv.MPV:
@@ -253,7 +273,15 @@ class Engine(QObject):
             if number == self.active:
                 self.tracks_changed.emit()
             return
+        if name == "audio-device-list":
+            self._use_device()
+            self.devices_changed.emit()
+            return
         if number != self.active:
+            return
+        if name == "disc-menu":
+            self.disc_menu = value
+            self.disc_menu_changed.emit(value)
             return
         if name == "time-pos":
             self.visualizer.follow(value)
@@ -262,11 +290,12 @@ class Engine(QObject):
         else:
             self._notices[name].emit()
 
-    def load(self, path: str, start: float = 0, paused: bool = False, fading: bool = False) -> None:
+    def load(self, path: str, start: float = 0, paused: bool = False, fading: bool = False, gain: float = 0) -> None:
         """Abre un archivo en el plato activo. Con fading=True no corta el fundido en curso."""
         if not fading:
             self.cancel_fade()
         self._queued = None
+        self.set_gain(gain)
         self.mpv["start"] = str(start) if start > 0 else "none"
         self.mpv.pause = paused
         self.clear_ab_loop()
@@ -374,6 +403,48 @@ class Engine(QObject):
             self._boost = boost
             self._apply_filters(*self.decks)
 
+    # Salida de sonido
+
+    def devices(self) -> list[tuple[str, str]]:
+        """Nombre interno y descripción de cada salida. Se omiten las que son solo otro nombre de la misma."""
+        found = [(d["name"], d.get("description") or d["name"]) for d in self.decks[0].mpv.audio_device_list or []]
+        own = [name for name, _ in found if "/" in name]
+        return [(name, text) for name, text in found if name != "auto" and ("/" in name or not own)]
+
+    def set_device(self, name: str) -> None:
+        """Por dónde suena; 'auto' para la que elija el sistema. Si no está conectada, se usa esa mientras tanto."""
+        self._device = name
+        self._use_device()
+
+    def _use_device(self) -> None:
+        present = self._device in [name for name, _ in self.devices()]
+        wanted = self._device if present else "auto"
+        for deck in self.decks:
+            if deck.mpv["audio-device"] != wanted:
+                deck.mpv["audio-device"] = wanted
+
+    # Volumen parejo
+
+    def set_leveling(self, mode: str) -> None:
+        """'track' o 'album' para aplicar la ganancia de cada canción; vacío para no tocar nada."""
+        self.set_option("replaygain", mode or "no")
+
+    def set_gain(self, gain: float) -> None:
+        """Los decibelios de la pista que suena, si no los trae el archivo."""
+        self._gain_timer.stop()
+        self.mpv["replaygain-fallback"] = float(gain)
+
+    def glide_gain(self, gain: float) -> None:
+        """Lo mismo, pero de a poco: la canción ya está sonando."""
+        now = float(self.mpv["replaygain-fallback"])
+        self._gain_steps = [now + (gain - now) * step / 25 for step in range(25, 0, -1)]
+        self._gain_timer.start()
+
+    def _gain_step(self) -> None:
+        self.mpv["replaygain-fallback"] = self._gain_steps.pop()
+        if not self._gain_steps:
+            self._gain_timer.stop()
+
     def set_muted(self, muted: bool) -> None:
         self.set_option("mute", muted)
 
@@ -451,6 +522,39 @@ class Engine(QObject):
 
     def add_subtitle(self, path: str) -> None:
         self.mpv.command("sub-add", path, "select")
+
+    def set_subtitle_style(self, style: dict) -> None:
+        """Opciones de mpv y su valor. Las que esta versión no conoce se saltan: cambian de nombre entre una y otra."""
+        for name, value in style.items():
+            with contextlib.suppress(AttributeError, ValueError, TypeError):
+                self.set_option(name, value)
+
+    # Discos y archivos privados
+
+    @property
+    def disc_menus(self) -> bool:
+        return self.decks[0].disc_menus
+
+    def navigate(self, action: str, *point: float) -> None:
+        """Mueve el menú del disco: up, down, left, right, select, menu, mouse-move o mouse-click."""
+        with contextlib.suppress(SystemError, ValueError, OSError):  # en ese momento no hay menú
+            self.mpv.command("discnav", action, *(f"{value:.4f}" for value in point))
+
+    def picture_point(self, x: float, y: float) -> tuple[float, float]:
+        """De la superficie (0 a 1) a la imagen, sin contar las franjas negras."""
+        size = self.mpv._get_property("osd-dimensions") or {}
+        width, height = size.get("w") or 1, size.get("h") or 1
+        left, top = size.get("ml", 0), size.get("mt", 0)
+        inner_width = max(1, width - left - size.get("mr", 0))
+        inner_height = max(1, height - top - size.get("mb", 0))
+        return tuple(
+            min(1.0, max(0.0, v)) for v in ((x * width - left) / inner_width, (y * height - top) / inner_height)
+        )
+
+    def serve(self, scheme: str, opener) -> None:
+        """Hace que las direcciones de ese tipo las lea opener(dirección), que devuelve algo con read, seek y close."""
+        for deck in self.decks:
+            deck.mpv.register_stream_protocol(scheme, opener)
 
     def set_option(self, name: str, value) -> None:
         for deck in self.decks:
@@ -555,6 +659,7 @@ class Engine(QObject):
     def close(self) -> None:
         self.closed = True
         self._fade_timer.stop()
+        self._gain_timer.stop()
         for deck in self.decks:
             deck.close()
         self.visualizer.mpv.terminate()

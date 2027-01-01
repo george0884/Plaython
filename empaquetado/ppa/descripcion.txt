@@ -4,7 +4,9 @@ Features:
 - Library by artist, album and genre, playlists, favorites, tag editor and cover art
 - 31-band equalizer with curve and presets, crossfade, gapless playback, surround for headphones, 5.1 and 7.1
 - Dolby and DTS audio, decoded or sent straight to your receiver
-- Visualizations, video, subtitles and chapters
+- Visualizations, synced lyrics, video, subtitles and chapters
+- DVD and Blu-ray, and sending to the TV over DLNA or Chromecast
+- Private files behind a password, and a kids lock
 
 For Ubuntu 24.04, 26.04 and 26.10. For Debian: https://george0884.github.io/Plaython/#instalar
 
@@ -21,7 +23,9 @@ Funciones:
 - Biblioteca por artista, álbum y género, listas, favoritos, editor de etiquetas y carátulas
 - Ecualizador de 31 bandas con curva y ajustes propios, fundido, reproducción sin pausas, envolvente para auriculares, 5.1 y 7.1
 - Dolby y DTS, decodificados o directos a tu receptor
-- Visualizaciones, vídeo, subtítulos y capítulos
+- Visualizaciones, letras sincronizadas, vídeo, subtítulos y capítulos
+- DVD y Blu-ray, y envío a la tele por DLNA o Chromecast
+- Archivos privados con contraseña y bloqueo para niños
 
 Para Ubuntu 24.04, 26.04 y 26.10. Para Debian: https://george0884.github.io/Plaython/#instalar
 

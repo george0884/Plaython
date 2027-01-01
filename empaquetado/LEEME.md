@@ -55,6 +55,8 @@ bash empaquetado/armar-appimage.sh    # salida/Plaython-X.Y.Z-x86_64.AppImage (e
 ## Launchpad (PPA para Ubuntu 24.04, 26.04 y 26.10)
 
 Desde Ubuntu 26.04, PySide6, python-mpv y mutagen están en los repositorios, así que el paquete no lleva nada incluido.
+`python3-cryptography`, que cifra los archivos privados, sale del sistema en todos; la AppImage lleva el suyo
+(`dependencias-appimage.txt`).
 Ubuntu 24.04 no tiene PySide6: el suyo lleva dentro lo mismo que el `.deb` de la web, solo para x86_64. Ubuntu 22.04 no
 entra, porque no tiene libmpv 2. Para Debian está el repositorio apt de la web.
 

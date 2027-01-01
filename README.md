@@ -91,11 +91,12 @@ En Fedora, algunos formatos necesitan los códecs de RPM Fusion.
 ## Qué hace
 
 **Biblioteca.** Canciones, artistas, álbumes, géneros y vídeos, con una búsqueda que ignora acentos y mayúsculas.
-Favoritos, más reproducidas, listas M3U y un editor de etiquetas para una pista o para cien. Si falta la carátula, la
+También por carpetas, como están en el disco. Favoritos, más reproducidas, listas M3U y un editor de etiquetas para una pista o para cien. Si falta la carátula, la
 busca en internet.
 
 **Música.** MP3, FLAC, OGG, Opus, M4A, WMA, WAV y casi cualquier otro formato, además de radios por URL. Sin pausas
-entre pistas, o con fundido de 2 a 12 segundos. La cola se ordena arrastrando.
+entre pistas, o con fundido de 2 a 12 segundos. La cola se ordena arrastrando. Las letras sincronizadas siguen la canción,
+y el volumen puede quedar parejo entre una y otra.
 
 **Sonido.** Ecualizador de 31 bandas con curva y ajustes propios, envolvente para auriculares, 5.1 y 7.1, y Dolby y DTS
 decodificados o directos al receptor. Bajo el título se ven el formato, la calidad, el bitrate y los canales de cada pista.
@@ -104,12 +105,20 @@ decodificados o directos al receptor. Bajo el título se ven el formato, la cali
 ajustes de imagen, avance por fotogramas y capturas. Cada vídeo sigue donde lo dejaste, la barra de tiempo muestra una
 miniatura de la escena, y la ventana flotante se queda encima mientras haces otra cosa. El volumen llega al 200 %.
 
+También abre DVD y Blu-ray, cambia la letra, el color y el borde de los subtítulos o los busca en internet, y envía lo
+que ves a la tele por DLNA o Chromecast.
+
+**En privado.** Guarda archivos cifrados y con contraseña, abre una sesión que no anota nada, o pon un PIN para que los
+niños miren un vídeo sin tocar el resto.
+
 **A tu manera.** Nueve temas, claros y oscuros, que se combinan con ocho colores (**Ver → Tema** y **Ver → Color**).
 Cinco visualizaciones, modo compacto y pantalla completa. Velocidad de 0,5× a 2×, repetición de un tramo A-B, apagado
 automático y teclas multimedia. Al abrirlo, sigues donde lo dejaste.
 
 **En tu idioma.** Español e inglés, en **Ver → Idioma**. Para sumar otro no hace falta programar:
 [cómo se traduce](TRANSLATING.md) (en inglés).
+
+![Carátula de una canción con su letra sincronizada al lado](docs/letras.webp)
 
 | Atardecer | Sepia |
 | --- | --- |
@@ -148,7 +157,10 @@ plaython cancion.mp3 ~/Vídeos     # archivos, carpetas, listas M3U o URL
 | `Ctrl+E` | Ecualizador |
 | `Ctrl+K` | Siguiente visualización (barras, barras clásicas, espectro, ondas u osciloscopio) |
 | `Ctrl+2` | La canción en primer plano; también con un clic en la carátula pequeña |
-| `Ctrl+I` | Imagen, subtítulos y sincronía |
+| `Ctrl+5` | Mostrar u ocultar la letra de la canción |
+| `Ctrl+I` | Imagen y sincronía |
+| `Ctrl+T` | Enviar a la tele |
+| `Ctrl+Mayús+L` | Bloqueo para niños |
 | `Ctrl+3` | Modo compacto |
 | `Ctrl+4` | Ventana flotante |
 | Rueda sobre el vídeo | Volumen |
@@ -186,17 +198,46 @@ artista y álbum (o artista y título) en [MusicBrainz](https://musicbrainz.org/
 no hace falta cuenta. Cada carátula se baja una vez y queda en `~/.cache/plaython/caratulas`; borrar esa carpeta las
 vuelve a buscar. Se apaga en **Ver → Buscar carátulas en internet**.
 
+## Discos, tele, letras y subtítulos
+
+- **DVD y Blu-ray:** **Archivo → Abrir disco**. El menú del disco se ve con mpv 0.42 o posterior; con uno anterior,
+  eliges el título de una lista. Los discos comerciales suelen estar protegidos: para leerlos hacen falta `libdvdcss` o
+  las claves de Blu-ray, que Plaython no incluye y dependen de tu sistema y de las leyes de tu país.
+- **Enviar a la tele:** **Reproducción → Enviar a la tele**. La tele y el equipo tienen que estar en la misma red, y el
+  cortafuegos debe dejar entrar la conexión. El archivo se envía tal cual: si la tele no conoce el formato, no lo abre.
+- **Letras:** primero usa la del archivo o un `.lrc` o `.txt` con el mismo nombre. Con **Ver → Buscar letras en internet**
+  encendido, las que falten vienen de [LRCLIB](https://lrclib.net/).
+- **Subtítulos de internet:** vienen de [OpenSubtitles](https://www.opensubtitles.com/es/consumers), que pide una clave de
+  API gratuita. La creas una vez en tu cuenta y la pegas en la ventana de búsqueda.
+
+## Archivos privados
+
+**Archivo → Privado → Guardar archivos en privado** cifra cada archivo con AES-256, comprueba la copia y borra el original.
+Se ven solo en Plaython y con la contraseña, sin pasar sin cifrar por el disco.
+
+- **Si olvidas la contraseña no hay forma de recuperarlos**, tampoco pidiéndola aquí. Guarda una copia de lo importante.
+- Borrar un archivo no siempre elimina su contenido del disco, sobre todo en un SSD. Si eso te preocupa, cifra también el
+  disco entero.
+- Están en `~/.local/share/plaython/privado`. Para cambiar de equipo, copia esa carpeta completa.
+
+El bloqueo para niños evita toques en Plaython, pero no que cambien a otro programa.
+
 ## Privacidad
 
 Plaython no recoge datos: no tiene métricas, publicidad, cuentas ni rastreadores. Tu biblioteca, tus listas y tus
 ajustes se quedan en tu equipo.
 
-Por su cuenta, solo se conecta a internet para dos cosas, y las dos se pueden apagar:
+Por su cuenta, solo se conecta a internet para esto, y todo se puede apagar:
 
 - **Buscar carátulas que faltan:** envía el artista y el álbum (o el título) a MusicBrainz, y baja la imagen de Cover
   Art Archive. Se apaga en **Ver → Buscar carátulas en internet**.
+- **Buscar letras:** viene apagado. Envía el artista, el título, el álbum y la duración a LRCLIB.
 - **Avisar de versiones nuevas:** pregunta a GitHub, una vez al día, cuál es la última. Se apaga en **Ayuda → Avisar de
   versiones nuevas**. Con apt no lo hace, porque ya avisa el sistema.
+
+Al buscar subtítulos, envía el título y una huella del vídeo a OpenSubtitles, con tu clave. La clave y el usuario quedan
+en los ajustes de tu equipo; la contraseña no se guarda. Al enviar a la tele, el archivo va directo a ella por tu red.
+En una sesión privada no busca carátulas ni letras, y de los archivos privados nunca envía nada.
 
 Como en cualquier conexión, esos servicios ven tu dirección IP y la versión de Plaython. Si abres una dirección de
 internet para reproducirla, Plaython se conecta a ella.

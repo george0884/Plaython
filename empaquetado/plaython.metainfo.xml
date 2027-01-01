@@ -18,6 +18,10 @@
       <li xml:lang="es">Ecualizador, fundido, sonido envolvente, Dolby y DTS</li>
       <li>Visualizations, video, subtitles and chapters</li>
       <li xml:lang="es">Visualizaciones, vídeo, subtítulos y capítulos</li>
+      <li>Synced lyrics, DVD and Blu-ray, and sending to the TV</li>
+      <li xml:lang="es">Letras sincronizadas, DVD y Blu-ray, y envío a la tele</li>
+      <li>Private files behind a password, and a kids lock</li>
+      <li xml:lang="es">Archivos privados con contraseña y bloqueo para niños</li>
     </ul>
   </description>
   <url type="homepage">https://george0884.github.io/Plaython/</url>

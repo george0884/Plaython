@@ -12,7 +12,7 @@ pkgdesc="Reproductor de música y vídeo"
 arch=('any')
 url="https://github.com/george0884/Plaython"
 license=('GPL-3.0-only AND (GPL-2.0-or-later OR LGPL-2.1-or-later)')
-depends=('python' 'pyside6' 'qt6-svg' 'python-mutagen' 'mpv' 'hicolor-icon-theme')
+depends=('python' 'pyside6' 'qt6-svg' 'python-mutagen' 'python-cryptography' 'mpv' 'hicolor-icon-theme')
 _mpv=mpv-1.0.8-py3-none-any.whl
 source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz"
     "https://files.pythonhosted.org/packages/f4/cf/0d5f52753366ecf2c3d763e331dcda54b0f20a1a8e52b175feb9c625399d/$_mpv")

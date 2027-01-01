@@ -13,7 +13,8 @@ Package: plaython
 Architecture: all
 Depends: ${misc:Depends}, python3 (>= 3.10), python3-pyside6.qtcore, python3-pyside6.qtdbus, python3-pyside6.qtgui,
  python3-pyside6.qtnetwork, python3-pyside6.qtopengl, python3-pyside6.qtopenglwidgets, python3-pyside6.qtsvg,
- python3-pyside6.qtwidgets, python3-mpv, python3-mutagen, libmpv2, qt6-svg-plugins, qt6-image-formats-plugins
+ python3-pyside6.qtwidgets, python3-mpv, python3-mutagen, python3-cryptography, libmpv2, qt6-svg-plugins,
+ qt6-image-formats-plugins
 Recommends: qt6-translations-l10n, qt6-wayland
 Description: reproductor de música y vídeo
  Reúne la biblioteca de Windows Media Player, los atajos y el aire clásico de

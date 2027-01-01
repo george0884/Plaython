@@ -18,6 +18,7 @@ esta lista. Cada uno conserva **su propia licencia**; la que vale siempre es la 
 | [PySide6 y Shiboken](https://doc.qt.io/qtforpython-6/) | The Qt Company | LGPL-3.0 | Qt desde Python. Incluido en el `.deb` y la AppImage; en Arch, del sistema |
 | [python-mpv](https://github.com/jaseg/python-mpv) | Sebastian Götte (jaseg) | GPL-2.0-or-later o LGPL-2.1-or-later | libmpv desde Python. Incluido en todos |
 | [mutagen](https://github.com/quodlibet/mutagen) | Joe Wreschnig, Michael Urman y colaboradores | GPL-2.0-or-later | Lee y guarda las etiquetas. Incluido en el `.deb` y la AppImage; en Arch, del sistema |
+| [cryptography](https://github.com/pyca/cryptography) | The Python Cryptographic Authority y colaboradores | Apache-2.0 o BSD-3-Clause | Cifra los archivos privados. Incluido en la AppImage, con OpenSSL (Apache-2.0); en los demás, del sistema |
 | [Python](https://www.python.org/) | Python Software Foundation | PSF-2.0 | El lenguaje. Incluido en la AppImage; en los demás, del sistema |
 
 ## Solo en la AppImage
@@ -64,6 +65,15 @@ python-mpv y mutagen, con las versiones de [dependencias.txt](empaquetado/depend
 
 Las portadas son de sus autores y sellos. Plaython las baja para mostrarlas en tu equipo; no las reparte.
 
+## Letras y subtítulos de internet
+
+| Servicio | Quién lo hace | Uso |
+|---|---|---|
+| [LRCLIB](https://lrclib.net/) | tranxuanthang y su comunidad | Letras de canciones. Viene apagado |
+| [OpenSubtitles](https://www.opensubtitles.com/) | OpenSubtitles y su comunidad | Subtítulos, solo cuando los buscas y con tu propia clave |
+
+Las letras y los subtítulos son de sus autores. Plaython los baja para mostrarlos en tu equipo; no los reparte.
+
 ## La web
 
 | Proyecto | Autor | Licencia |
@@ -80,10 +90,10 @@ público): © S. Christian Collins, Michael Cowgill y Frank Wen, entre otros.
 
 ## Marcas
 
-Este proyecto **no está afiliado ni respaldado** por Dolby, DTS, Microsoft, Winamp, VideoLAN, Qt, mpv, MetaBrainz ni
-ningún otro proyecto o empresa que se menciona. Dolby, Dolby Digital, Dolby TrueHD y Dolby Atmos son marcas de Dolby
+Este proyecto **no está afiliado ni respaldado** por Dolby, DTS, Microsoft, Winamp, VideoLAN, Qt, mpv, MetaBrainz, LRCLIB, OpenSubtitles, Google
+ni ningún otro proyecto o empresa que se menciona. Dolby, Dolby Digital, Dolby TrueHD y Dolby Atmos son marcas de Dolby
 Laboratories; DTS y DTS-HD, de DTS, Inc. Esos y los demás nombres son de sus dueños y se usan solo para indicar
-compatibilidad o de dónde viene una idea. Plaython no es un producto certificado por Dolby ni por DTS.
+compatibilidad o de dónde viene una idea. Chromecast es marca de Google LLC; DVD y Blu-ray, de sus dueños. Plaython no es un producto certificado por Dolby ni por DTS.
 
 ¿Falta un crédito o hay una licencia mal indicada? Abre un
 [aviso](https://github.com/george0884/Plaython/issues) y se corrige.

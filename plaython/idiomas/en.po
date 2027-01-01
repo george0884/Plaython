@@ -34,6 +34,76 @@ msgstr "libmpv is missing"
 msgid "Instala libmpv con el gestor de paquetes de tu sistema."
 msgstr "Install libmpv with your system's package manager."
 
+#: plaython/castdialog.py
+msgid "Enviar a la tele"
+msgstr "Send to TV"
+
+#: plaython/castdialog.py
+msgid "Buscar otra vez"
+msgstr "Search again"
+
+#: plaython/castdialog.py
+msgid "Enviar"
+msgstr "Send"
+
+#: plaython/castdialog.py plaython/mainwindow.py
+msgid "Posición"
+msgstr "Position"
+
+#: plaython/castdialog.py plaython/mainwindow.py
+msgid "Pausa"
+msgstr "Pause"
+
+#: plaython/castdialog.py plaython/mainwindow.py
+msgid "Bajar volumen"
+msgstr "Volume down"
+
+#: plaython/castdialog.py plaython/mainwindow.py
+msgid "Subir volumen"
+msgstr "Volume up"
+
+#: plaython/castdialog.py
+msgid "Dejar de enviar y seguir aquí"
+msgstr "Stop sending and continue here"
+
+#: plaython/castdialog.py
+msgid "Buscando teles en tu red…"
+msgstr "Looking for TVs on your network…"
+
+#: plaython/castdialog.py
+msgid "No se encontró ninguna. Tiene que estar encendida y en la misma red que este equipo. Algunas traen DLNA apagado en sus ajustes."
+msgstr "None found. It has to be turned on and on the same network as this computer. Some have DLNA turned off in their settings."
+
+#: plaython/castdialog.py
+msgid "Es probable que este equipo no abra archivos de este tipo."
+msgstr "This device probably can't open files of this type."
+
+#: plaython/castdialog.py
+#, python-brace-format
+msgid "Enviando a {name}…"
+msgstr "Sending to {name}…"
+
+#: plaython/castdialog.py
+#, python-brace-format
+msgid "Se ve en {name}"
+msgstr "Playing on {name}"
+
+#: plaython/castdialog.py plaython/dialogs.py plaython/mainwindow.py
+msgid "Reproducir"
+msgstr "Play"
+
+#: plaython/castdialog.py
+msgid "La tele no pudo abrir este archivo: quizá no conoce su formato."
+msgstr "The TV couldn't open this file: it may not support its format."
+
+#: plaython/castdialog.py
+msgid "La tele no llegó a pedir el archivo. Suele ser el cortafuegos de este equipo, que no deja entrar conexiones de la red."
+msgstr "The TV never asked for the file. It is usually this computer's firewall blocking incoming connections from the network."
+
+#: plaython/desktop.py plaython/mainwindow.py
+msgid "Privado"
+msgstr "Private"
+
 #: plaython/desktop.py
 msgid "Reproduciendo vídeo"
 msgstr "Playing video"
@@ -100,14 +170,6 @@ msgid "Zoom"
 msgstr "Zoom"
 
 #: plaython/dialogs.py
-msgid "Tamaño de subtítulos"
-msgstr "Subtitle size"
-
-#: plaython/dialogs.py
-msgid "Posición de subtítulos"
-msgstr "Subtitle position"
-
-#: plaython/dialogs.py
 msgid "Retraso de subtítulos (s)"
 msgstr "Subtitle delay (s)"
 
@@ -116,12 +178,26 @@ msgid "Retraso de audio (s)"
 msgstr "Audio delay (s)"
 
 #: plaython/dialogs.py
-msgid "Imagen, subtítulos y sincronía"
-msgstr "Picture, subtitles and sync"
+msgid "Imagen y sincronía"
+msgstr "Picture and sync"
 
-#: plaython/dialogs.py plaython/eqwindow.py
+#: plaython/dialogs.py plaython/eqwindow.py plaython/subtitledialogs.py
 msgid "Restablecer"
 msgstr "Reset"
+
+#: plaython/dialogs.py
+msgid "Títulos del disco"
+msgstr "Disc titles"
+
+#: plaython/dialogs.py
+#, python-brace-format
+msgid "{count} capítulos"
+msgstr "{count} chapters"
+
+#: plaython/dialogs.py plaython/discs.py
+#, python-brace-format
+msgid "Título {number}"
+msgstr "Title {number}"
 
 #: plaython/dialogs.py plaython/widgets.py
 msgid "Título"
@@ -159,7 +235,7 @@ msgstr "No changes"
 msgid "Guardar"
 msgstr "Save"
 
-#: plaython/dialogs.py
+#: plaython/dialogs.py plaython/mainwindow.py plaython/private.py
 msgid "Cancelar"
 msgstr "Cancel"
 
@@ -195,6 +271,10 @@ msgstr "Removing a folder does not delete its files."
 #: plaython/dialogs.py
 msgid "Añadir carpeta"
 msgstr "Add folder"
+
+#: plaython/discs.py
+msgid "Menú"
+msgstr "Menu"
 
 #: plaython/engine.py
 msgid "Barras"
@@ -254,7 +334,7 @@ msgstr "{name} with Atmos"
 msgid "Formato"
 msgstr "Format"
 
-#: plaython/engine.py
+#: plaython/engine.py plaython/subtitledialogs.py
 msgid "Tamaño"
 msgstr "Size"
 
@@ -477,6 +557,10 @@ msgid "Añadidas recientemente"
 msgstr "Recently added"
 
 #: plaython/mainwindow.py
+msgid "Carpetas"
+msgstr "Folders"
+
+#: plaython/mainwindow.py
 msgid "(Desconocido)"
 msgstr "(Unknown)"
 
@@ -495,6 +579,14 @@ msgstr "5.1 speakers"
 #: plaython/mainwindow.py
 msgid "Altavoces 7.1"
 msgstr "7.1 speakers"
+
+#: plaython/mainwindow.py
+msgid "Cada canción igual"
+msgstr "Same level for every song"
+
+#: plaython/mainwindow.py
+msgid "Cada disco igual"
+msgstr "Same level for every album"
 
 #: plaython/mainwindow.py
 msgid "Decodificar en Plaython"
@@ -521,7 +613,12 @@ msgid ""
 "<ul>\n"
 "<li><b>Carátulas que faltan:</b> envía el artista y el álbum (o el título) a MusicBrainz, y baja la imagen de Cover Art\n"
 "Archive. Se apaga en <b>Ver → Buscar carátulas en internet</b>.</li>\n"
+"<li><b>Letras de canciones:</b> viene apagado. Si lo enciendes en <b>Ver → Buscar letras en internet</b>, envía el\n"
+"artista, el título, el álbum y la duración a LRCLIB.</li>\n"
 "{updates}</ul>\n"
+"Al buscar subtítulos, envía el título y una huella del vídeo a OpenSubtitles. Al enviar a la tele, el archivo va\n"
+"directo a ella por la red de tu casa.\n"
+"<br><br>\n"
 "Como en cualquier conexión, esos servicios ven tu dirección IP y la versión de Plaython. Si abres una dirección de\n"
 "internet para reproducirla, Plaython se conecta a ella.\n"
 "<br><br>Para saber cuánto se usa, el autor solo mira los contadores públicos de descargas de GitHub y Launchpad."
@@ -532,7 +629,12 @@ msgstr ""
 "<ul>\n"
 "<li><b>Missing covers:</b> it sends the artist and album (or title) to MusicBrainz, and downloads the image from Cover Art\n"
 "Archive. Turn it off in <b>View → Look for covers online</b>.</li>\n"
+"<li><b>Song lyrics:</b> off by default. If you turn it on in <b>View → Look for lyrics online</b>, it sends the\n"
+"artist, title, album and length to LRCLIB.</li>\n"
 "{updates}</ul>\n"
+"When you search for subtitles, it sends the title and a fingerprint of the video to OpenSubtitles. When you send to the TV, the file goes\n"
+"straight to it over your home network.\n"
+"<br><br>\n"
 "As with any connection, those services see your IP address and the Plaython version. If you open an internet\n"
 "address to play it, Plaython connects to it.\n"
 "<br><br>To know how much it is used, the author only looks at the public download counters on GitHub and Launchpad."
@@ -586,6 +688,14 @@ msgid "Memoria RAM que usa Plaython"
 msgstr "RAM used by Plaython"
 
 #: plaython/mainwindow.py
+msgid "Sesión privada"
+msgstr "Private session"
+
+#: plaython/mainwindow.py
+msgid "No se anota nada de lo que ves o escuchas"
+msgstr "Nothing you watch or listen to is recorded"
+
+#: plaython/mainwindow.py
 msgid "Visualización anterior"
 msgstr "Previous visualization"
 
@@ -606,10 +716,6 @@ msgid "Duración: toca para ver lo que falta"
 msgstr "Duration: click to see time left"
 
 #: plaython/mainwindow.py
-msgid "Posición"
-msgstr "Position"
-
-#: plaython/mainwindow.py
 msgid "Ver la canción en primer plano (Ctrl+2)"
 msgstr "Show the current song (Ctrl+2)"
 
@@ -624,10 +730,6 @@ msgstr "Shuffle"
 #: plaython/mainwindow.py
 msgid "Anterior"
 msgstr "Previous"
-
-#: plaython/mainwindow.py
-msgid "Reproducir"
-msgstr "Play"
 
 #: plaython/mainwindow.py
 msgid "Detener"
@@ -694,6 +796,30 @@ msgid "Abrir URL…"
 msgstr "Open URL…"
 
 #: plaython/mainwindow.py
+msgid "Abrir disco"
+msgstr "Open disc"
+
+#: plaython/mainwindow.py
+msgid "Ver lo privado"
+msgstr "Show private files"
+
+#: plaython/mainwindow.py
+msgid "Guardar archivos en privado…"
+msgstr "Make files private…"
+
+#: plaython/mainwindow.py
+msgid "Cerrar lo privado"
+msgstr "Lock private files"
+
+#: plaython/mainwindow.py
+msgid "Cambiar la contraseña…"
+msgstr "Change password…"
+
+#: plaython/mainwindow.py
+msgid "Sesión privada (no anota nada)"
+msgstr "Private session (records nothing)"
+
+#: plaython/mainwindow.py
 msgid "Carpetas de la biblioteca…"
 msgstr "Library folders…"
 
@@ -738,14 +864,6 @@ msgid "Avanzar 10 s"
 msgstr "Forward 10 s"
 
 #: plaython/mainwindow.py
-msgid "Subir volumen"
-msgstr "Volume up"
-
-#: plaython/mainwindow.py
-msgid "Bajar volumen"
-msgstr "Volume down"
-
-#: plaython/mainwindow.py
 msgid "Velocidad"
 msgstr "Speed"
 
@@ -767,6 +885,10 @@ msgid "Repetir tramo A-B"
 msgstr "A-B loop"
 
 #: plaython/mainwindow.py
+msgid "Enviar a la tele…"
+msgstr "Send to TV…"
+
+#: plaython/mainwindow.py
 msgid "Apagado automático"
 msgstr "Sleep timer"
 
@@ -777,6 +899,14 @@ msgstr "&Sound"
 #: plaython/mainwindow.py
 msgid "Ecualizador…"
 msgstr "Equalizer…"
+
+#: plaython/mainwindow.py
+msgid "Salida de sonido"
+msgstr "Sound output"
+
+#: plaython/mainwindow.py
+msgid "Volumen parejo entre canciones"
+msgstr "Even volume between songs"
 
 #: plaython/mainwindow.py
 msgid "&Vídeo"
@@ -807,8 +937,12 @@ msgid "Capítulos"
 msgstr "Chapters"
 
 #: plaython/mainwindow.py
-msgid "Imagen, subtítulos y sincronía…"
-msgstr "Picture, subtitles and sync…"
+msgid "Aspecto de los subtítulos…"
+msgstr "Subtitle appearance…"
+
+#: plaython/mainwindow.py
+msgid "Imagen y sincronía…"
+msgstr "Picture and sync…"
 
 #: plaython/mainwindow.py
 msgid "Desentrelazar"
@@ -831,6 +965,14 @@ msgid "Capturar imagen"
 msgstr "Take screenshot"
 
 #: plaython/mainwindow.py
+msgid "Menú del disco"
+msgstr "Disc menu"
+
+#: plaython/mainwindow.py
+msgid "Bloqueo para niños…"
+msgstr "Kids lock…"
+
+#: plaython/mainwindow.py
 msgid "Ve&r"
 msgstr "Vie&w"
 
@@ -842,7 +984,7 @@ msgstr "Library"
 msgid "Reproducción en curso"
 msgstr "Now playing"
 
-#: plaython/mainwindow.py
+#: plaython/mainwindow.py plaython/subtitledialogs.py
 msgid "Buscar"
 msgstr "Search"
 
@@ -866,7 +1008,7 @@ msgstr "Theme"
 msgid "El del tema"
 msgstr "Theme default"
 
-#: plaython/mainwindow.py
+#: plaython/mainwindow.py plaython/subtitledialogs.py
 msgid "Color"
 msgstr "Color"
 
@@ -885,6 +1027,14 @@ msgstr "File information"
 #: plaython/mainwindow.py
 msgid "Buscar carátulas en internet"
 msgstr "Look for covers online"
+
+#: plaython/mainwindow.py plaython/widgets.py
+msgid "Letra de la canción"
+msgstr "Song lyrics"
+
+#: plaython/mainwindow.py
+msgid "Buscar letras en internet"
+msgstr "Look for lyrics online"
 
 #: plaython/mainwindow.py
 msgid "Cola"
@@ -947,8 +1097,9 @@ msgid "No hay nada por aquí todavía."
 msgstr "Nothing here yet."
 
 #: plaython/mainwindow.py
-msgid "Mostrar la carátula"
-msgstr "Show the cover"
+#, python-brace-format
+msgid "{count} pistas · {time}"
+msgstr "{count} tracks · {time}"
 
 #: plaython/mainwindow.py
 msgid "Reproducir a continuación"
@@ -957,6 +1108,78 @@ msgstr "Play next"
 #: plaython/mainwindow.py
 msgid "Añadir a la cola"
 msgstr "Add to queue"
+
+#: plaython/mainwindow.py
+msgid "Todavía no guardaste nada en privado."
+msgstr "You haven't made anything private yet."
+
+#: plaython/mainwindow.py
+msgid "Abrir con la contraseña…"
+msgstr "Open with the password…"
+
+#: plaython/mainwindow.py
+msgid "Lo privado está cerrado."
+msgstr "Private files are locked."
+
+#: plaython/mainwindow.py
+msgid "Guarda aquí, cifrados y con contraseña, los vídeos y canciones que nadie más deba ver."
+msgstr "Keep here, encrypted and behind a password, the videos and songs nobody else should see."
+
+#: plaython/mainwindow.py
+msgid "Crear la contraseña…"
+msgstr "Create the password…"
+
+#: plaython/mainwindow.py
+msgid "La contraseña de lo privado cambió"
+msgstr "The password for private files has changed"
+
+#: plaython/mainwindow.py
+msgid "Guardar en privado"
+msgstr "Make private"
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Multimedia ({patterns})"
+msgstr "Media ({patterns})"
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Se guarda una copia cifrada de {count} archivos, se comprueba y después se borran los originales.<br><br>Solo se podrán ver aquí, con la contraseña. ¿Seguir?"
+msgstr "An encrypted copy of {count} files is saved and checked, and then the originals are deleted.<br><br>They can only be seen here, with the password. Continue?"
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "{name}: la copia privada está lista, pero no se pudo borrar el original"
+msgstr "{name}: the private copy is ready, but the original couldn't be deleted"
+
+#: plaython/mainwindow.py
+msgid "¿Dónde los dejo?"
+msgstr "Where should they go?"
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "¿Borrar {count} archivos de lo privado? No van a la papelera: no se pueden recuperar."
+msgstr "Delete {count} private files? They don't go to the trash: they can't be recovered."
+
+#: plaython/mainwindow.py
+msgid "Borrar"
+msgstr "Delete"
+
+#: plaython/mainwindow.py
+msgid "Preparando…"
+msgstr "Getting ready…"
+
+#: plaython/mainwindow.py
+msgid "Mostrar la carátula"
+msgstr "Show the cover"
+
+#: plaython/mainwindow.py
+msgid "Sacar de lo privado…"
+msgstr "Remove from private…"
+
+#: plaython/mainwindow.py
+msgid "Borrar…"
+msgstr "Delete…"
 
 #: plaython/mainwindow.py
 msgid "Añadir a favoritos"
@@ -969,6 +1192,10 @@ msgstr "Remove from favorites"
 #: plaython/mainwindow.py
 msgid "Editar información…"
 msgstr "Edit info…"
+
+#: plaython/mainwindow.py
+msgid "Guardar en privado…"
+msgstr "Make private…"
 
 #: plaython/mainwindow.py
 msgid "Quitar de la lista"
@@ -1079,6 +1306,48 @@ msgid "Escribe la dirección completa, con http:// o https://"
 msgstr "Enter the full address, including http:// or https://"
 
 #: plaython/mainwindow.py
+#, python-brace-format
+msgid "Lectora {name}"
+msgstr "Drive {name}"
+
+#: plaython/mainwindow.py
+msgid "Imagen .iso…"
+msgstr ".iso image…"
+
+#: plaython/mainwindow.py
+msgid "Carpeta de un disco…"
+msgstr "Disc folder…"
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "Imágenes de disco ({patterns})"
+msgstr "Disc images ({patterns})"
+
+#: plaython/mainwindow.py
+msgid "Carpeta con VIDEO_TS o BDMV"
+msgstr "Folder with VIDEO_TS or BDMV"
+
+#: plaython/mainwindow.py
+msgid "Leyendo el disco…"
+msgstr "Reading the disc…"
+
+#: plaython/mainwindow.py
+msgid "No se puede abrir el disco"
+msgstr "The disc can't be opened"
+
+#: plaython/mainwindow.py
+msgid "No es un DVD o Blu-ray de vídeo, no hay ninguno en la lectora, o está protegido contra copia y a este sistema le falta lo necesario para leerlo."
+msgstr "It isn't a video DVD or Blu-ray, there is none in the drive, or it is copy-protected and this system lacks what it takes to read it."
+
+#: plaython/mainwindow.py
+msgid "Pon primero la canción o el vídeo que quieras enviar"
+msgstr "First play the song or video you want to send"
+
+#: plaython/mainwindow.py
+msgid "Solo se pueden enviar archivos normales de este equipo"
+msgstr "Only regular files on this computer can be sent"
+
+#: plaython/mainwindow.py
 msgid "Añadir carpeta a la biblioteca"
 msgstr "Add folder to the library"
 
@@ -1091,10 +1360,6 @@ msgstr "Scanning the library: {done} of {total}"
 #, python-brace-format
 msgid "Biblioteca al día ({changes} cambios)"
 msgstr "Library up to date (changes: {changes})"
-
-#: plaython/mainwindow.py
-msgid "Pausa"
-msgstr "Pause"
 
 #: plaython/mainwindow.py
 msgid "Ecualizador (Ctrl+E): activado"
@@ -1151,6 +1416,15 @@ msgid "El idioma cambia al volver a abrir Plaython"
 msgstr "The language will change the next time you open Plaython"
 
 #: plaython/mainwindow.py
+msgid "La del sistema"
+msgstr "System default"
+
+#: plaython/mainwindow.py
+#, python-brace-format
+msgid "{name} (no está conectada)"
+msgstr "{name} (not connected)"
+
+#: plaython/mainwindow.py
 #, python-brace-format
 msgid "Con {name} directo, el volumen, el ecualizador y el envolvente se ajustan en el receptor"
 msgstr "With {name} passthrough, adjust volume, equalizer and surround on the receiver"
@@ -1162,6 +1436,10 @@ msgstr "No subtitles"
 #: plaython/mainwindow.py
 msgid "Cargar archivo…"
 msgstr "Load file…"
+
+#: plaython/mainwindow.py
+msgid "Buscar en internet…"
+msgstr "Search online…"
 
 #: plaython/mainwindow.py
 msgid "Ninguna"
@@ -1307,6 +1585,11 @@ msgid "Carátulas de internet: {projects}."
 msgstr "Online covers: {projects}."
 
 #: plaython/mainwindow.py
+#, python-brace-format
+msgid "Letras: {lyrics}. Subtítulos: {subtitles}."
+msgstr "Lyrics: {lyrics}. Subtitles: {subtitles}."
+
+#: plaython/mainwindow.py
 msgid "Créditos y licencias"
 msgstr "Credits and licenses"
 
@@ -1327,6 +1610,276 @@ msgstr "Resuming at {time}. Press “Previous” to start over."
 #, python-brace-format
 msgid "No se pudo reproducir: {title}"
 msgstr "Couldn't play: {title}"
+
+#: plaython/private.py
+msgid "Cambiar la contraseña"
+msgstr "Change password"
+
+#: plaython/private.py
+msgid "Crear la contraseña de lo privado"
+msgstr "Create the password for private files"
+
+#: plaython/private.py
+msgid "Abrir lo privado"
+msgstr "Open private files"
+
+#: plaython/private.py plaython/subtitledialogs.py
+msgid "Contraseña"
+msgstr "Password"
+
+#: plaython/private.py
+msgid "Contraseña actual"
+msgstr "Current password"
+
+#: plaython/private.py
+msgid "Contraseña nueva"
+msgstr "New password"
+
+#: plaython/private.py
+msgid "Otra vez"
+msgstr "Again"
+
+#: plaython/private.py
+msgid "Lo que guardes aquí queda cifrado en tu equipo: solo se ve con esta contraseña.<br><br><b>Si la olvidas, no hay forma de recuperarlo.</b> Plaython no la guarda ni puede cambiarla por ti."
+msgstr "What you keep here is encrypted on your computer: it can only be seen with this password.<br><br><b>If you forget it, there is no way to recover it.</b> Plaython doesn't store it and can't change it for you."
+
+#: plaython/private.py
+msgid "Entiendo que sin la contraseña se pierde"
+msgstr "I understand that without the password it is lost"
+
+#: plaython/private.py
+msgid "Aceptar"
+msgstr "OK"
+
+#: plaython/private.py
+#, python-brace-format
+msgid "Tiene que tener al menos {count} caracteres."
+msgstr "It must have at least {count} characters."
+
+#: plaython/private.py
+msgid "Las dos contraseñas no son iguales."
+msgstr "The two passwords don't match."
+
+#: plaython/private.py
+msgid "Marca la casilla para seguir."
+msgstr "Tick the box to continue."
+
+#: plaython/private.py
+msgid "No se puede leer la llave de lo privado: el archivo está dañado."
+msgstr "The key for private files can't be read: the file is damaged."
+
+#: plaython/private.py
+msgid "Esa no es la contraseña."
+msgstr "That isn't the password."
+
+#: plaython/private.py
+msgid "no hay espacio en el disco"
+msgstr "there is no space left on the disk"
+
+#: plaython/private.py
+#, python-brace-format
+msgid "{name}: no se pudo leer bien"
+msgstr "{name}: it couldn't be read properly"
+
+#: plaython/private.py
+msgid "Bloqueo para niños"
+msgstr "Kids lock"
+
+#: plaython/private.py
+msgid "Escribe el PIN para desbloquear."
+msgstr "Enter the PIN to unlock."
+
+#: plaython/private.py
+msgid "El vídeo sigue, y el teclado y el ratón no hacen nada en Plaython hasta que toques el candado y escribas este PIN.<br><br>No impide cambiar a otro programa ni apagar el equipo."
+msgstr "The video keeps playing, and the keyboard and mouse do nothing in Plaython until you click the padlock and enter this PIN.<br><br>It doesn't prevent switching to another program or turning off the computer."
+
+#: plaython/private.py
+msgid "De 4 a 12 cifras"
+msgstr "4 to 12 digits"
+
+#: plaython/private.py
+msgid "Bloquear"
+msgstr "Lock"
+
+#: plaython/private.py
+msgid "Desbloquear"
+msgstr "Unlock"
+
+#: plaython/private.py
+msgid "Ese no es el PIN."
+msgstr "That isn't the PIN."
+
+#: plaython/private.py
+msgid "Son de 4 a 12 cifras."
+msgstr "It must be 4 to 12 digits."
+
+#: plaython/subtitledialogs.py
+msgid "Así se ven los subtítulos"
+msgstr "This is how subtitles look"
+
+#: plaython/subtitledialogs.py
+msgid "Aspecto de los subtítulos"
+msgstr "Subtitle appearance"
+
+#: plaython/subtitledialogs.py
+msgid "La de siempre"
+msgstr "Default"
+
+#: plaython/subtitledialogs.py
+msgid "Letra"
+msgstr "Font"
+
+#: plaython/subtitledialogs.py
+msgid "Grosor del borde"
+msgstr "Outline width"
+
+#: plaython/subtitledialogs.py
+msgid "Altura en la imagen"
+msgstr "Height on the picture"
+
+#: plaython/subtitledialogs.py
+msgid "Color de la letra…"
+msgstr "Text color…"
+
+#: plaython/subtitledialogs.py
+msgid "Color del borde…"
+msgstr "Outline color…"
+
+#: plaython/subtitledialogs.py
+msgid "Negrita"
+msgstr "Bold"
+
+#: plaython/subtitledialogs.py
+msgid "Sobre un fondo, en vez del borde"
+msgstr "On a background, instead of an outline"
+
+#: plaython/subtitledialogs.py
+msgid "Usar este aspecto aunque los subtítulos traigan el suyo"
+msgstr "Use this look even if the subtitles have their own"
+
+#: plaython/subtitledialogs.py
+msgid "Buscar subtítulos en internet"
+msgstr "Search for subtitles online"
+
+#: plaython/subtitledialogs.py
+msgid "No se guarda"
+msgstr "Not saved"
+
+#: plaython/subtitledialogs.py
+msgid "Clave de API"
+msgstr "API key"
+
+#: plaython/subtitledialogs.py
+msgid "Usuario (opcional)"
+msgstr "User (optional)"
+
+#: plaython/subtitledialogs.py
+msgid "Descargar y usar"
+msgstr "Download and use"
+
+#: plaython/subtitledialogs.py
+#, python-brace-format
+msgid "Envía el título y una huella del archivo a {link}. El vídeo no se envía."
+msgstr "It sends the title and a fingerprint of the file to {link}. The video is not sent."
+
+#: plaython/subtitledialogs.py
+msgid "Ese servicio pide una clave de API, que es gratis: se crea ahí, en tu cuenta."
+msgstr "That service asks for an API key, which is free: you create it there, in your account."
+
+#: plaython/subtitledialogs.py
+msgid "Falta la clave de API."
+msgstr "The API key is missing."
+
+#: plaython/subtitledialogs.py
+msgid "Buscando…"
+msgstr "Searching…"
+
+#: plaython/subtitledialogs.py
+msgid "Hecho para este mismo archivo"
+msgstr "Made for this exact file"
+
+#: plaython/subtitledialogs.py
+#, python-brace-format
+msgid "{count} encontrados. Con ★, los hechos para este mismo archivo."
+msgstr "{count} found. Those with ★ were made for this exact file."
+
+#: plaython/subtitledialogs.py
+msgid "No hay ninguno con ese título. Prueba con menos palabras."
+msgstr "None with that title. Try fewer words."
+
+#: plaython/subtitledialogs.py
+msgid "Descargando…"
+msgstr "Downloading…"
+
+#: plaython/subtitledialogs.py
+#, python-brace-format
+msgid "Listo: {path}"
+msgstr "Done: {path}"
+
+#: plaython/subtitles.py
+msgid "Español"
+msgstr "Spanish"
+
+#: plaython/subtitles.py
+msgid "Inglés"
+msgstr "English"
+
+#: plaython/subtitles.py
+msgid "Portugués (Brasil)"
+msgstr "Portuguese (Brazil)"
+
+#: plaython/subtitles.py
+msgid "Portugués (Portugal)"
+msgstr "Portuguese (Portugal)"
+
+#: plaython/subtitles.py
+msgid "Francés"
+msgstr "French"
+
+#: plaython/subtitles.py
+msgid "Italiano"
+msgstr "Italian"
+
+#: plaython/subtitles.py
+msgid "Alemán"
+msgstr "German"
+
+#: plaython/subtitles.py
+msgid "No se pudo conectar con OpenSubtitles. ¿Hay internet?"
+msgstr "Couldn't connect to OpenSubtitles. Is there an internet connection?"
+
+#: plaython/subtitles.py
+msgid "OpenSubtitles contestó algo que no se entiende. Prueba más tarde."
+msgstr "OpenSubtitles sent an answer that can't be understood. Try later."
+
+#: plaython/subtitles.py
+msgid "OpenSubtitles no reconoce ese usuario o esa contraseña."
+msgstr "OpenSubtitles doesn't recognize that user or password."
+
+#: plaython/subtitles.py
+msgid "OpenSubtitles no acepta la clave de API, o pide iniciar sesión para descargar."
+msgstr "OpenSubtitles doesn't accept the API key, or requires signing in to download."
+
+#: plaython/subtitles.py
+msgid "Se acabaron las descargas de hoy. Con una cuenta hay más."
+msgstr "No downloads left for today. With an account you get more."
+
+#: plaython/subtitles.py
+msgid "Demasiadas consultas seguidas. Espera un momento."
+msgstr "Too many requests in a row. Wait a moment."
+
+#: plaython/subtitles.py
+#, python-brace-format
+msgid "OpenSubtitles no está disponible ahora (error {code})."
+msgstr "OpenSubtitles isn't available right now (error {code})."
+
+#: plaython/subtitles.py
+msgid "No se pudo bajar el subtítulo."
+msgstr "The subtitle couldn't be downloaded."
+
+#: plaython/subtitles.py
+msgid "No se pudo guardar el subtítulo."
+msgstr "The subtitle couldn't be saved."
 
 #: plaython/widgets.py
 msgid "Noche"
@@ -1407,3 +1960,6 @@ msgstr "Duration"
 #: plaython/widgets.py
 msgid "Veces"
 msgstr "Plays"
+
+#~ msgid "Plaython ahora se llama Plaython. Tu biblioteca, tus listas y tus ajustes siguen aquí."
+#~ msgstr "Plaython is now called Plaython. Your library, playlists and settings are still here."

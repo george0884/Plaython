@@ -1,6 +1,7 @@
 """Biblioteca en SQLite: carpetas, pistas, favoritos, historial y listas."""
 
 import os
+import re
 import sqlite3
 import time
 import unicodedata
@@ -22,6 +23,7 @@ CREATE TABLE IF NOT EXISTS playlist_items (
     position INTEGER, path TEXT, PRIMARY KEY (playlist, position)
 );
 CREATE TABLE IF NOT EXISTS positions (path TEXT PRIMARY KEY, position REAL, saved REAL);
+CREATE TABLE IF NOT EXISTS gains (path TEXT PRIMARY KEY, mtime REAL, gain REAL);
 """
 VIEWS = {
     "songs": "kind='audio' ORDER BY artist COLLATE NOCASE, album COLLATE NOCASE, track, title COLLATE NOCASE",
@@ -39,6 +41,11 @@ def fold(text: str) -> str:
     return "".join(char for char in text if not unicodedata.combining(char))
 
 
+def natural(text: str) -> list:
+    """Para ordenar como en el disco: «2 - Sur» antes que «10 - Norte»."""
+    return [(0, int(part), "") if part.isdecimal() else (1, 0, part) for part in re.split(r"(\d+)", fold(text)) if part]
+
+
 def matches(track: dict, query: str) -> bool:
     haystack = fold(" ".join((track["title"], track["artist"], track["album"], track["genre"])))
     return all(word in haystack for word in fold(query).split())
@@ -51,6 +58,7 @@ class Library:
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA secure_delete=ON")  # lo que se olvida no queda en el archivo
         self.db.executescript(SCHEMA)
 
     def close(self) -> None:
@@ -160,6 +168,48 @@ class Library:
             ORDER BY album COLLATE NOCASE, track, title COLLATE NOCASE""",
             (value,),
         )
+
+    def folder(self, path: str) -> tuple[list[dict], list[dict]]:
+        """Lo que hay directamente en una carpeta: sus subcarpetas con contenido y sus pistas, por nombre de archivo."""
+        counts: dict[str, int] = {}
+        tracks = []
+        start = len(path.rstrip(os.sep)) + 1
+        for track in self.folder_tracks(path):
+            name, _, inside = track["path"][start:].partition(os.sep)
+            if inside:
+                counts[name] = counts.get(name, 0) + 1
+            else:
+                tracks.append(track)
+        folders = [{"name": n, "path": os.path.join(path, n), "count": counts[n]} for n in sorted(counts, key=natural)]
+        return folders, tracks
+
+    def folder_tracks(self, path: str) -> list[dict]:
+        """Todas las pistas de una carpeta y de lo que hay dentro, como se ven en el disco."""
+        found = [track for track in self._rows("SELECT * FROM tracks") if _inside(track["path"], path)]
+        return sorted(found, key=lambda track: [natural(part) for part in track["path"].split(os.sep)])
+
+    def top_folders(self) -> list[dict]:
+        """Las carpetas de la biblioteca, sin las que ya están dentro de otra."""
+        every = self.folders()
+        tops = [path for path in every if not any(_inside(path, other) for other in every if other != path)]
+        paths = [row["path"] for row in self._rows("SELECT path FROM tracks")]
+        return [{"name": p, "path": p, "count": sum(_inside(path, p) for path in paths)} for p in tops]
+
+    # Volumen parejo
+
+    def gain(self, path: str, mtime: float) -> float | None:
+        rows = self._rows("SELECT gain FROM gains WHERE path=? AND mtime=?", (path, mtime))
+        return rows[0]["gain"] if rows else None
+
+    def set_gain(self, path: str, mtime: float, gain: float) -> None:
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO gains VALUES (?, ?, ?)", (path, mtime, gain))
+
+    def forget(self, path: str) -> None:
+        """Borra todo rastro de un archivo: pista, historial, posición y listas."""
+        with self.db:
+            for table in ("tracks", "positions", "playlist_items", "gains"):
+                self.db.execute(f"DELETE FROM {table} WHERE path=?", (path,))
 
     # Historial y favoritos
 

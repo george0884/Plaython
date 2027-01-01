@@ -8,6 +8,7 @@ from urllib.parse import unquote, urlparse
 import mutagen
 from mutagen.flac import Picture
 
+from .discs import is_disc, title_of
 from .i18n import tr
 
 AUDIO_EXTS = frozenset(
@@ -36,6 +37,8 @@ def to_path(text: str) -> str:
 
 
 def is_video(path: str) -> bool:
+    if is_disc(path):
+        return True
     if is_url(path):
         return Path(urlparse(path).path).suffix.lower() in VIDEO_EXTS
     return Path(path).suffix.lower() in VIDEO_EXTS
@@ -67,7 +70,7 @@ def read_track(path: str) -> dict:
     track = {
         "path": path,
         "kind": "video" if is_video(path) else "audio",
-        "title": path if is_url(path) else Path(path).stem,
+        "title": title_of(path) if is_url(path) else Path(path).stem,
         "artist": "",
         "album": "",
         "genre": "",

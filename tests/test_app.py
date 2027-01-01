@@ -1,32 +1,21 @@
 """Pruebas con la ventana y el motor reales. Necesitan libmpv y una pantalla (xvfb sirve)."""
 
 import json
-import locale
 import shutil
 import subprocess
 import time
 
 import pytest
-from PySide6.QtCore import QEventLoop, QPoint, QSettings, Qt, QTimer
+from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
 from PySide6.QtGui import QImage, QKeySequence, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from plaython import equalizer
 from plaython.dialogs import WelcomeDialog
-from plaython.library import Library
 from plaython.mainwindow import MainWindow
 from plaython.widgets import ACCENTS, THEMES, theme, theme_colors
 from tests.test_core import make_wav
-
-
-@pytest.fixture(scope="session")
-def app():
-    application = QApplication.instance() or QApplication([])
-    if application.platformName() in ("offscreen", "minimal"):
-        pytest.skip("hace falta una pantalla con OpenGL")
-    locale.setlocale(locale.LC_NUMERIC, "C")
-    return application
 
 
 def pause(milliseconds):
@@ -49,27 +38,6 @@ def wait_for(condition, seconds=8):
         if condition():
             return
     raise AssertionError("se agotó el tiempo de espera")
-
-
-@pytest.fixture
-def music(tmp_path):
-    return [make_wav(tmp_path / "m" / f"{name}.wav") for name in "abc"]
-
-
-@pytest.fixture
-def make_window(app, tmp_path):
-    windows = []
-
-    def make():
-        settings = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
-        window = MainWindow(Library(str(tmp_path / "lib.db")), settings, ao="null")
-        windows.append(window)
-        window.show()
-        return window
-
-    yield make
-    for window in windows:
-        window.close()
 
 
 def test_plays_the_whole_queue_and_stops(make_window, music):
