@@ -3,6 +3,7 @@
 from PySide6.QtCore import ClassInfo, Property, QObject, QUrl, Signal, Slot
 from PySide6.QtDBus import QDBusAbstractAdaptor, QDBusConnection, QDBusMessage, QDBusObjectPath
 
+from .i18n import tr
 from .media import is_url
 from .player import Player
 from .playqueue import REPEAT_ALL, REPEAT_OFF, REPEAT_ONE
@@ -168,5 +169,5 @@ class Desktop(QObject):
             "org.freedesktop.ScreenSaver",
             "Inhibit",
         )
-        message.setArguments(["Plaython", "Reproduciendo vídeo"])
+        message.setArguments(["Plaython", tr("Reproduciendo vídeo")])
         bus.send(message)

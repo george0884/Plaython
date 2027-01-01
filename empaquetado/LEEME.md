@@ -81,3 +81,21 @@ sudo apt install plaython
 
 Si alguien tiene también el repositorio de la web, manda el de la web: su número es mayor (`0.8.0` frente a
 `0.8.0~resolute1`).
+
+## Traducciones con Weblate
+
+[Weblate](https://hosted.weblate.org/) es una web donde cualquiera traduce sin tocar archivos. Tiene un plan gratuito para
+proyectos libres y públicos: se configura durante la prueba de 14 días y ahí mismo se pide la aprobación. Los datos:
+
+| Campo | Valor |
+|---|---|
+| Repositorio | `https://github.com/george0884/Plaython` |
+| Rama | `main` (los cambios, como *pull request*) |
+| Archivos | `plaython/idiomas/*.po` |
+| Formato | gettext PO (bilingüe) |
+| Plantilla para idiomas nuevos | `plaython/idiomas/plaython.pot` |
+| Idioma de origen | Español |
+| Licencia de las traducciones | GPL-3.0-only |
+
+Después, en los ajustes del componente, conviene que Weblate mande los cambios como *pull request* y en una sola tanda.
+Cuando cambian los textos del programa, `bash idiomas.sh` pone al día la plantilla y todos los idiomas.

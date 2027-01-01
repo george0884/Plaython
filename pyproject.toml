@@ -26,7 +26,7 @@ Repository = "https://github.com/george0884/Plaython"
 packages = ["plaython"]
 
 [tool.setuptools.package-data]
-plaython = ["plaython.svg"]
+plaython = ["plaython.svg", "idiomas/*.po"]
 
 [tool.setuptools.dynamic]
 version = { attr = "plaython.__version__" }

@@ -38,7 +38,7 @@ if ! PYTHONPATH="$trabajo/src:$trabajo/vendor" venv/bin/pyinstaller --noconfirm 
     --paths "$trabajo/src" --paths "$trabajo/vendor" \
     --add-binary "$trabajo/libmpv.so.2:." \
     --add-data "$trabajo/src/plaython/plaython.svg:plaython" --add-data "$trabajo/src/plaython/canal:plaython" \
-    --add-data "$raiz/plaython.desktop:plaython" \
+    --add-data "$trabajo/src/plaython/idiomas/*.po:plaython/idiomas" --add-data "$raiz/plaython.desktop:plaython" \
     --hidden-import PySide6.QtOpenGL --exclude-module tkinter \
     "$raiz/empaquetado/appimage.py" > armado.log 2>&1; then
     tail -n 30 armado.log

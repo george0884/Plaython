@@ -21,14 +21,15 @@ from PySide6.QtWidgets import (
 
 from . import equalizer
 from .equalizer import BANDS, LIMIT, PRESETS, STEP
+from .i18n import N_, decimal, tr
 from .widgets import theme
 
-CUSTOM = "Personalizado"
+CUSTOM = N_("Personalizado")
 GRID = (20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000)
 
 
 def decibels(gain: float) -> str:
-    return f"{gain:+g}".replace(".", ",").replace("-", "−") if gain else "0"
+    return decimal(f"{gain:+g}").replace("-", "−") if gain else "0"
 
 
 class Fader(QSlider):
@@ -122,7 +123,7 @@ class Curve(QWidget):
         self.setMinimumHeight(170)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setCursor(Qt.CursorShape.CrossCursor)
-        self.setToolTip("Arrastra para dibujar la curva")
+        self.setToolTip(tr("Arrastra para dibujar la curva"))
         self.gains: list[float] = [0.0] * 31
         self.filters: list[float] = [0.0] * 31
         self.lit = True
@@ -235,28 +236,28 @@ class EqualizerDialog(QDialog):
 
     def __init__(self, state: dict, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Ecualizador")
+        self.setWindowTitle(tr("Ecualizador"))
         self.state = state
         self._loading = False
         self.faders: list[Fader] = []
         self._values: list[QLabel] = []
 
-        self.on = QCheckBox("Activado")
-        self.on.setToolTip("Apágalo y enciéndelo para comparar con el sonido original")
+        self.on = QCheckBox(tr("Activado"))
+        self.on.setToolTip(tr("Apágalo y enciéndelo para comparar con el sonido original"))
         self.on.setChecked(state["on"])
         self.presets = QComboBox()
         self.presets.setMinimumWidth(170)
-        self.presets.setAccessibleName("Ajuste")
-        self.save = QPushButton("Guardar…")
-        self.save.setToolTip("Guarda esta curva con un nombre")
-        self.delete = QPushButton("Eliminar")
+        self.presets.setAccessibleName(tr("Ajuste"))
+        self.save = QPushButton(tr("Guardar…"))
+        self.save.setToolTip(tr("Guarda esta curva con un nombre"))
+        self.delete = QPushButton(tr("Eliminar"))
         self.count = QComboBox()
         for count in reversed(BANDS):
-            self.count.addItem(f"{count} bandas", count)
+            self.count.addItem(tr("{count} bandas").format(count=count), count)
         self.count.setCurrentIndex(self.count.findData(len(state["gains"])))
-        self.count.setAccessibleName("Cantidad de bandas")
-        reset = QPushButton("Restablecer")
-        reset.setToolTip("Todas las bandas y el preamplificador a cero")
+        self.count.setAccessibleName(tr("Cantidad de bandas"))
+        reset = QPushButton(tr("Restablecer"))
+        reset.setToolTip(tr("Todas las bandas y el preamplificador a cero"))
         top = QHBoxLayout()
         top.setSpacing(8)
         for widget in (self.on, self.presets, self.save, self.delete):
@@ -275,12 +276,12 @@ class EqualizerDialog(QDialog):
         right.addWidget(self.curve, 3)
         right.addWidget(self.bands, 4)
 
-        self.preamp = Fader("Preamplificador", state["preamp"])
+        self.preamp = Fader(tr("Preamplificador"), state["preamp"])
         self.preamp.setMinimumWidth(56)
         self._preamp_value = self._small(decibels(state["preamp"]))
         left = QVBoxLayout()
         left.setSpacing(4)
-        left.addWidget(self._small("Preamp", "eqname"))
+        left.addWidget(self._small(tr("Preamp"), "eqname"))
         left.addWidget(self._preamp_value)
         left.addWidget(self.preamp, 1)
         left.addWidget(self._small("dB", "eqname"))
@@ -289,12 +290,12 @@ class EqualizerDialog(QDialog):
         body.addLayout(left)
         body.addLayout(right, 1)
 
-        self.auto = QCheckBox("Evitar distorsión")
-        self.auto.setToolTip("Baja el volumen justo lo que sube la curva")
+        self.auto = QCheckBox(tr("Evitar distorsión"))
+        self.auto.setToolTip(tr("Baja el volumen justo lo que sube la curva"))
         self.auto.setChecked(state["auto"])
         self.level = QLabel()
         self.level.setObjectName("eqname")
-        hint = QLabel("Doble clic en un control: a cero")
+        hint = QLabel(tr("Doble clic en un control: a cero"))
         hint.setObjectName("eqname")
         bottom = QHBoxLayout()
         bottom.addWidget(self.auto)
@@ -321,7 +322,7 @@ class EqualizerDialog(QDialog):
         self.auto.toggled.connect(self._on_option)
         self.preamp.valueChanged.connect(self._on_option)
         self.curve.drawn.connect(lambda band, gain: self.faders[band].set_gain(gain))
-        self.presets.textActivated.connect(self._apply_preset)
+        self.presets.activated.connect(lambda _: self._apply_preset(self.presets.currentData()))
         self.count.activated.connect(lambda _: self.set_count(self.count.currentData()))
         self.save.clicked.connect(self._save)
         self.delete.clicked.connect(self._delete)
@@ -385,21 +386,23 @@ class EqualizerDialog(QDialog):
         self.preamp.update()
         self._preamp_value.setText(decibels(self.state["preamp"]))
         level = equalizer.volume(self.state, filters) if lit else 0.0
-        self.level.setText(f"Volumen previo: {decibels(round(level, 1) + 0.0)} dB")
+        self.level.setText(tr("Volumen previo: {gain} dB").format(gain=decibels(round(level, 1) + 0.0)))
         own = self.state["presets"]
         name = next((n for n in PRESETS if equalizer.preset(n, len(gains)) == gains), None)
         name = name or next((n for n, g in own.items() if equalizer.convert(g, len(gains)) == gains), CUSTOM)
-        self.presets.setCurrentText(name)
+        self.presets.setCurrentIndex(self.presets.findData(name))
         self.delete.setEnabled(name in own)
 
     def _fill_presets(self) -> None:
         self.presets.clear()
-        self.presets.addItems(list(PRESETS))
+        for name in PRESETS:
+            self.presets.addItem(tr(name), name)
         if self.state["presets"]:
             self.presets.insertSeparator(self.presets.count())
-            self.presets.addItems(sorted(self.state["presets"], key=str.casefold))
+            for name in sorted(self.state["presets"], key=str.casefold):
+                self.presets.addItem(name, name)
         self.presets.insertSeparator(self.presets.count())
-        self.presets.addItem(CUSTOM)
+        self.presets.addItem(tr(CUSTOM), CUSTOM)
 
     def _set_gains(self, gains) -> None:
         self.state["gains"] = list(gains)
@@ -431,21 +434,21 @@ class EqualizerDialog(QDialog):
         self._set_gains([0.0] * len(self.faders))
 
     def _save(self) -> None:
-        name, accepted = QInputDialog.getText(self, "Guardar ajuste", "Nombre:")
+        name, accepted = QInputDialog.getText(self, tr("Guardar ajuste"), tr("Nombre:"))
         name = name.strip()
         if accepted and name:
             self.save_preset(name)
 
     def save_preset(self, name: str) -> None:
-        if name in PRESETS or name == CUSTOM:
-            QMessageBox.warning(self, "Nombre ocupado", "Ese nombre es de un ajuste incluido. Elige otro.")
+        if name in {text for own in (*PRESETS, CUSTOM) for text in (own, tr(own))}:
+            QMessageBox.warning(self, tr("Nombre ocupado"), tr("Ese nombre es de un ajuste incluido. Elige otro."))
             return
         self.state["presets"][name] = list(self.state["gains"])
         self._fill_presets()
         self._changed()
 
     def _delete(self) -> None:
-        name = self.presets.currentText()
+        name = self.presets.currentData()
         if self.state["presets"].pop(name, None) is not None:
             self._fill_presets()
             self._changed()

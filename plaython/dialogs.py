@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from .i18n import N_, tr
 from .library import Library
 from .media import read_tags, write_tags
 from .widgets import theme
@@ -30,37 +31,41 @@ class WelcomeDialog(QDialog):
     def __init__(self, covers: bool, updates: bool | None, parent=None):
         """Con updates en None no se ofrece avisar de versiones nuevas: ya lo hace el sistema."""
         super().__init__(parent)
-        self.setWindowTitle("Te damos la bienvenida a Plaython")
+        self.setWindowTitle(tr("Te damos la bienvenida a Plaython"))
         self.setFixedWidth(500)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 20, 24, 20)
         layout.setSpacing(10)
-        layout.addWidget(self._text('<span style="font-size:15pt; font-weight:600">Te damos la bienvenida</span>'))
+        title = tr("Te damos la bienvenida")
+        layout.addWidget(self._text(f'<span style="font-size:15pt; font-weight:600">{title}</span>'))
         link = f'<a style="color:{theme["accent"]}" href="{LICENSE}">GPL-3.0</a>'
+        use = tr(
+            "<b>Uso</b><br>Plaython es software libre, con licencia {link}. Puedes usarlo para lo que quieras,"
+            " estudiarlo, cambiarlo y compartirlo. Se ofrece sin ninguna garantía."
+        )
+        layout.addWidget(self._text(use.format(link=link)))
         layout.addWidget(
             self._text(
-                f"<b>Uso</b><br>Plaython es software libre, con licencia {link}. Puedes usarlo para lo que quieras,"
-                " estudiarlo, cambiarlo y compartirlo. Se ofrece sin ninguna garantía."
+                tr(
+                    "<b>Privacidad</b><br>No recoge datos: no tiene métricas, publicidad, cuentas ni rastreadores."
+                    " Tu biblioteca, tus listas y tus ajustes se quedan en tu equipo."
+                )
             )
         )
         layout.addWidget(
-            self._text(
-                "<b>Privacidad</b><br>No recoge datos: no tiene métricas, publicidad, cuentas ni rastreadores."
-                " Tu biblioteca, tus listas y tus ajustes se quedan en tu equipo."
-            )
+            self._text(tr("<b>Conexión a internet</b><br>Tú decides. Se puede cambiar después en el menú."))
         )
-        layout.addWidget(self._text("<b>Conexión a internet</b><br>Tú decides. Se puede cambiar después en el menú."))
         self.covers = self._option(
-            "Buscar las carátulas que faltan",
-            "Envía el artista y el álbum (o el título) a MusicBrainz, y baja la imagen de Cover Art Archive.",
+            tr("Buscar las carátulas que faltan"),
+            tr("Envía el artista y el álbum (o el título) a MusicBrainz, y baja la imagen de Cover Art Archive."),
             covers,
         )
         self.updates = None
         if updates is not None:
             self.updates = self._option(
-                "Avisar de versiones nuevas", "Pregunta a GitHub, una vez al día, cuál es la última.", updates
+                tr("Avisar de versiones nuevas"), tr("Pregunta a GitHub, una vez al día, cuál es la última."), updates
             )
-        start = QPushButton("Empezar")
+        start = QPushButton(tr("Empezar"))
         start.setDefault(True)
         start.setStyleSheet(
             f"background: {theme['accent']}; border-color: {theme['accent']}; color: {theme['base']};"
@@ -101,21 +106,21 @@ class AdjustDialog(QDialog):
     changed = Signal(str, float)
     # etiqueta, opción de mpv, mínimo, máximo, valor inicial, divisor
     OPTIONS = (
-        ("Brillo", "brightness", -100, 100, 0, 1),
-        ("Contraste", "contrast", -100, 100, 0, 1),
-        ("Saturación", "saturation", -100, 100, 0, 1),
+        (N_("Brillo"), "brightness", -100, 100, 0, 1),
+        (N_("Contraste"), "contrast", -100, 100, 0, 1),
+        (N_("Saturación"), "saturation", -100, 100, 0, 1),
         ("Gamma", "gamma", -100, 100, 0, 1),
-        ("Tono", "hue", -100, 100, 0, 1),
-        ("Zoom", "video-zoom", -100, 200, 0, 100),
-        ("Tamaño de subtítulos", "sub-scale", 5, 30, 10, 10),
-        ("Posición de subtítulos", "sub-pos", 0, 100, 100, 1),
-        ("Retraso de subtítulos (s)", "sub-delay", -100, 100, 0, 10),
-        ("Retraso de audio (s)", "audio-delay", -100, 100, 0, 10),
+        (N_("Tono"), "hue", -100, 100, 0, 1),
+        (N_("Zoom"), "video-zoom", -100, 200, 0, 100),
+        (N_("Tamaño de subtítulos"), "sub-scale", 5, 30, 10, 10),
+        (N_("Posición de subtítulos"), "sub-pos", 0, 100, 100, 1),
+        (N_("Retraso de subtítulos (s)"), "sub-delay", -100, 100, 0, 10),
+        (N_("Retraso de audio (s)"), "audio-delay", -100, 100, 0, 10),
     )
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Imagen, subtítulos y sincronía")
+        self.setWindowTitle(tr("Imagen, subtítulos y sincronía"))
         self.setMinimumWidth(460)
         self.sliders: dict[str, QSlider] = {}
         form = QFormLayout()
@@ -123,7 +128,7 @@ class AdjustDialog(QDialog):
             slider = QSlider(Qt.Orientation.Horizontal)
             slider.setRange(low, high)
             slider.setValue(initial)
-            slider.setAccessibleName(label)
+            slider.setAccessibleName(tr(label))
             value = QLabel(f"{initial / divisor:g}")
             value.setMinimumWidth(40)
 
@@ -135,9 +140,9 @@ class AdjustDialog(QDialog):
             row = QHBoxLayout()
             row.addWidget(slider)
             row.addWidget(value)
-            form.addRow(label, row)
+            form.addRow(tr(label), row)
             self.sliders[option] = slider
-        reset = QPushButton("Restablecer")
+        reset = QPushButton(tr("Restablecer"))
         reset.clicked.connect(self.reset)
         layout = QVBoxLayout(self)
         layout.addLayout(form)
@@ -152,17 +157,17 @@ class TagDialog(QDialog):
     """Edita las etiquetas de una o varias pistas; con varias, solo lo que se cambie."""
 
     LABELS = {
-        "title": "Título",
-        "artist": "Artista",
-        "album": "Álbum",
-        "genre": "Género",
-        "date": "Año",
-        "tracknumber": "Pista",
+        "title": N_("Título"),
+        "artist": N_("Artista"),
+        "album": N_("Álbum"),
+        "genre": N_("Género"),
+        "date": N_("Año"),
+        "tracknumber": N_("Pista"),
     }
 
     def __init__(self, paths: list[str], parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Editar información")
+        self.setWindowTitle(tr("Editar información"))
         self.setMinimumWidth(420)
         self.paths = paths
         self.saved: list[str] = []
@@ -174,17 +179,17 @@ class TagDialog(QDialog):
                 continue
             field = QLineEdit(first[name] if len(paths) == 1 else "")
             if len(paths) > 1:
-                field.setPlaceholderText("Sin cambios")
+                field.setPlaceholderText(tr("Sin cambios"))
             self.fields[name] = field
-            form.addRow(label, field)
+            form.addRow(tr(label), field)
         buttons = QDialogButtonBox()
-        buttons.addButton("Guardar", QDialogButtonBox.ButtonRole.AcceptRole)
-        buttons.addButton("Cancelar", QDialogButtonBox.ButtonRole.RejectRole)
+        buttons.addButton(tr("Guardar"), QDialogButtonBox.ButtonRole.AcceptRole)
+        buttons.addButton(tr("Cancelar"), QDialogButtonBox.ButtonRole.RejectRole)
         buttons.accepted.connect(self.save)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
         if len(paths) > 1:
-            layout.addWidget(QLabel(f"Se cambiarán {len(paths)} archivos."))
+            layout.addWidget(QLabel(tr("Se cambiarán {count} archivos.").format(count=len(paths))))
         layout.addLayout(form)
         layout.addWidget(buttons)
 
@@ -198,20 +203,20 @@ class TagDialog(QDialog):
             except Exception as error:  # permisos, formato sin etiquetas, archivo dañado...
                 errors.append(f"{path}\n{error}")
         if errors:
-            QMessageBox.warning(self, "No se pudo guardar", "\n\n".join(errors[:5]))
+            QMessageBox.warning(self, tr("No se pudo guardar"), "\n\n".join(errors[:5]))
         self.accept()
 
 
 class FoldersDialog(QDialog):
     def __init__(self, library: Library, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Carpetas de la biblioteca")
+        self.setWindowTitle(tr("Carpetas de la biblioteca"))
         self.resize(520, 300)
         self.library = library
         self.changed = False
         self.list = QListWidget()
         self.list.addItems(library.folders())
-        add, remove, close = QPushButton("Añadir…"), QPushButton("Quitar"), QPushButton("Cerrar")
+        add, remove, close = QPushButton(tr("Añadir…")), QPushButton(tr("Quitar")), QPushButton(tr("Cerrar"))
         add.clicked.connect(self._add)
         remove.clicked.connect(self._remove)
         close.clicked.connect(self.accept)
@@ -221,12 +226,12 @@ class FoldersDialog(QDialog):
         row.addStretch()
         row.addWidget(close)
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Quitar una carpeta no borra sus archivos."))
+        layout.addWidget(QLabel(tr("Quitar una carpeta no borra sus archivos.")))
         layout.addWidget(self.list)
         layout.addLayout(row)
 
     def _add(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Añadir carpeta")
+        folder = QFileDialog.getExistingDirectory(self, tr("Añadir carpeta"))
         if folder:
             self.library.add_folder(folder)
             self._reload()

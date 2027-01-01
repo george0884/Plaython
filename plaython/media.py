@@ -8,6 +8,8 @@ from urllib.parse import unquote, urlparse
 import mutagen
 from mutagen.flac import Picture
 
+from .i18n import tr
+
 AUDIO_EXTS = frozenset(
     ".mp3 .flac .ogg .oga .opus .m4a .m4b .aac .wav .wma .aiff .aif .ape .wv .mpc .mka .mid"
     " .ac3 .eac3 .ec3 .thd .dts".split()
@@ -106,7 +108,7 @@ def read_tags(path: str) -> dict[str, str]:
     """Etiquetas editables. Lanza ValueError si el formato no las admite."""
     info = mutagen.File(path, easy=True)
     if info is None:
-        raise ValueError("Este formato no admite etiquetas")
+        raise ValueError(tr("Este formato no admite etiquetas"))
     if info.tags is None:
         info.add_tags()
     result = {}
@@ -122,7 +124,7 @@ def write_tags(path: str, values: dict[str, str]) -> None:
     """Guarda solo las etiquetas recibidas; una cadena vacía borra la etiqueta."""
     info = mutagen.File(path, easy=True)
     if info is None:
-        raise ValueError("Este formato no admite etiquetas")
+        raise ValueError(tr("Este formato no admite etiquetas"))
     if info.tags is None:
         info.add_tags()
     for name, value in values.items():

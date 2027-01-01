@@ -7,6 +7,7 @@ from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QLabel, QSlider, QStyle, QStyleOptionSlider, QToolButton, QWidget
 
+from .i18n import N_, tr
 from .library import matches
 from .media import format_time
 
@@ -62,7 +63,7 @@ QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 """
 
 THEMES = {
-    "Noche": dict(
+    N_("Noche"): dict(
         base="#14181f",
         panel="#171c24",
         stripe="#1a2029",
@@ -78,7 +79,7 @@ THEMES = {
         seltext="#ffffff",
         knob="#ffffff",
     ),
-    "Medianoche": dict(
+    N_("Medianoche"): dict(
         base="#000000",
         panel="#000000",
         stripe="#0a0a0a",
@@ -94,7 +95,7 @@ THEMES = {
         seltext="#ffffff",
         knob="#ffffff",
     ),
-    "Bosque": dict(
+    N_("Bosque"): dict(
         base="#121a16",
         panel="#151f1a",
         stripe="#19251f",
@@ -110,7 +111,7 @@ THEMES = {
         seltext="#ffffff",
         knob="#ffffff",
     ),
-    "Atardecer": dict(
+    N_("Atardecer"): dict(
         base="#1f1620",
         panel="#251a26",
         stripe="#2b1f2c",
@@ -126,7 +127,7 @@ THEMES = {
         seltext="#ffffff",
         knob="#ffffff",
     ),
-    "Ciruela": dict(
+    N_("Ciruela"): dict(
         base="#191527",
         panel="#1e192f",
         stripe="#241e38",
@@ -142,7 +143,7 @@ THEMES = {
         seltext="#ffffff",
         knob="#ffffff",
     ),
-    "Clásico": dict(
+    N_("Clásico"): dict(
         base="#23233a",
         panel="#000000",
         stripe="#0a0a0a",
@@ -158,7 +159,7 @@ THEMES = {
         seltext="#ffffff",
         knob="#c8c8d8",
     ),
-    "Claro": dict(
+    N_("Claro"): dict(
         base="#f4f6f9",
         panel="#ffffff",
         stripe="#f6f8fb",
@@ -174,7 +175,7 @@ THEMES = {
         seltext="#0c1a2a",
         knob="#146dc6",
     ),
-    "Sepia": dict(
+    N_("Sepia"): dict(
         base="#f5eddd",
         panel="#fcf6ea",
         stripe="#f7efdf",
@@ -190,7 +191,7 @@ THEMES = {
         seltext="#2e2013",
         knob="#a5521b",
     ),
-    "Lavanda": dict(
+    N_("Lavanda"): dict(
         base="#f5f2fb",
         panel="#ffffff",
         stripe="#f8f5fd",
@@ -210,14 +211,14 @@ THEMES = {
 LIGHT_THEMES = ("Claro", "Sepia", "Lavanda")
 # Variantes de color para cualquier tema: el tono de los oscuros y el de los claros
 ACCENTS = {
-    "Azul": ("#4aa8ff", "#1569c0"),
-    "Turquesa": ("#2fd0c8", "#0b746f"),
-    "Verde": ("#57cf7a", "#1f7a3c"),
-    "Amarillo": ("#f2c033", "#85600a"),
-    "Naranja": ("#ff9a4d", "#b04a0c"),
-    "Rojo": ("#ff7d76", "#c02f2a"),
-    "Rosa": ("#ff82bd", "#b82c74"),
-    "Morado": ("#b794ff", "#7440cc"),
+    N_("Azul"): ("#4aa8ff", "#1569c0"),
+    N_("Turquesa"): ("#2fd0c8", "#0b746f"),
+    N_("Verde"): ("#57cf7a", "#1f7a3c"),
+    N_("Amarillo"): ("#f2c033", "#85600a"),
+    N_("Naranja"): ("#ff9a4d", "#b04a0c"),
+    N_("Rojo"): ("#ff7d76", "#c02f2a"),
+    N_("Rosa"): ("#ff82bd", "#b82c74"),
+    N_("Morado"): ("#b794ff", "#7440cc"),
 }
 theme = dict(THEMES["Noche"])  # colores en uso
 
@@ -454,7 +455,7 @@ class CoverWidget(QWidget):
 
     def show_track(self, track: dict | None, data: bytes | None) -> None:
         self._title = track["title"] if track else "Plaython"
-        parts = (track["artist"], track["album"]) if track else ("Elige algo para reproducir",)
+        parts = (track["artist"], track["album"]) if track else (tr("Elige algo para reproducir"),)
         self._detail = "  ·  ".join(part for part in parts if part)
         self._pixmap = cover_pixmap(data, (track["album"] or track["title"]) if track else "♪", 600)
         self.update()
@@ -523,13 +524,13 @@ class ClickSlider(QSlider):
 class TrackModel(QAbstractTableModel):
     COLUMNS = (
         ("♥", "favorite"),
-        ("Título", "title"),
-        ("Artista", "artist"),
-        ("Álbum", "album"),
-        ("Género", "genre"),
-        ("Año", "year"),
-        ("Duración", "duration"),
-        ("Veces", "plays"),
+        (N_("Título"), "title"),
+        (N_("Artista"), "artist"),
+        (N_("Álbum"), "album"),
+        (N_("Género"), "genre"),
+        (N_("Año"), "year"),
+        (N_("Duración"), "duration"),
+        (N_("Veces"), "plays"),
     )
 
     def __init__(self, parent=None):
@@ -579,7 +580,7 @@ class TrackModel(QAbstractTableModel):
 
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
         if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
-            return self.COLUMNS[section][0]
+            return tr(self.COLUMNS[section][0])
         return None
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):

@@ -2,6 +2,16 @@
 
 // ---------- Música de demostración, generada nota a nota con Web Audio ----------
 
+// Textos que cambian solos, en el idioma de la página
+const ENGLISH = document.documentElement.lang === "en";
+const TEXT = ENGLISH
+  ? { pause: "Pause", start: "Hit play", pausing: "Pause", play: "Play", seconds: "seconds", gapless: "Gapless", copied: "Copied", press: "Press Ctrl+C", copy: "Copy" }
+  : { pause: "Pausa", start: "Dale al play", pausing: "Pausar", play: "Reproducir", seconds: "segundos", gapless: "Sin pausas", copied: "Copiado", press: "Pulsa Ctrl+C", copy: "Copiar" };
+const NAMES = ENGLISH
+  ? { Plano: "Flat", "Clásica": "Classical", "Electrónica": "Electronic", Graves: "Bass", Voz: "Vocal", Amanecer: "Sunrise", Autopista: "Highway" }
+  : {};
+const named = (text) => NAMES[text] || text;
+
 const LENGTH = 32; // segundos de cada pista
 const BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const PRESETS = {
@@ -202,15 +212,15 @@ function showState() {
   for (const button of document.querySelectorAll('[data-do="toggle"]')) {
     button.querySelector("use").setAttribute("href", playing ? "#i-pause" : "#i-play");
     const label = button.querySelector("[data-label]");
-    if (label) label.textContent = playing ? "Pausa" : "Dale al play";
-    else button.setAttribute("aria-label", playing ? "Pausar" : "Reproducir");
+    if (label) label.textContent = playing ? TEXT.pause : TEXT.start;
+    else button.setAttribute("aria-label", playing ? TEXT.pausing : TEXT.play);
   }
   requestDraw();
 }
 
 function showTrack() {
-  $("title").textContent = TRACKS[current].title;
-  $("cover").textContent = TRACKS[current].title[0];
+  $("title").textContent = named(TRACKS[current].title);
+  $("cover").textContent = named(TRACKS[current].title)[0];
   $("cover").classList.toggle("second", current === 1);
 }
 
@@ -255,7 +265,8 @@ const bandInputs = BANDS.map((frequency, i) => {
 for (const name of Object.keys(PRESETS)) {
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = name;
+  button.textContent = named(name);
+  button.dataset.preset = name;
   button.addEventListener("click", () => { gains = [...PRESETS[name]]; showGains(); });
   $("presets").append(button);
 }
@@ -267,7 +278,7 @@ function showGains() {
     range.closest("label").querySelector("b").textContent = (gains[i] > 0 ? "+" : "") + gains[i];
   });
   for (const button of $("presets").children) {
-    button.setAttribute("aria-pressed", String(PRESETS[button.textContent]) === String(gains));
+    button.setAttribute("aria-pressed", String(PRESETS[button.dataset.preset]) === String(gains));
   }
   applyEqualizer();
 }
@@ -417,7 +428,7 @@ $("seek").addEventListener("change", () => {
 });
 $("fade").addEventListener("input", () => {
   const seconds = Number($("fade").value);
-  $("fade-value").textContent = seconds ? `${seconds} segundos` : "Sin pausas";
+  $("fade-value").textContent = seconds ? `${seconds} ${TEXT.seconds}` : TEXT.gapless;
   drawWaves();
 });
 $("hear-fade").addEventListener("click", () => play(current, LENGTH - Number($("fade").value) - 3));
@@ -442,12 +453,12 @@ document.querySelectorAll("[data-copy]").forEach((button) => button.addEventList
   const command = button.parentElement.querySelector("code");
   try {
     await navigator.clipboard.writeText(command.textContent);
-    button.textContent = "Copiado";
+    button.textContent = TEXT.copied;
   } catch {
     getSelection().selectAllChildren(command); // sin permiso: lo deja seleccionado
-    button.textContent = "Pulsa Ctrl+C";
+    button.textContent = TEXT.press;
   }
-  setTimeout(() => { button.textContent = "Copiar"; }, 2000);
+  setTimeout(() => { button.textContent = TEXT.copy; }, 2000);
 }));
 
 addEventListener("resize", () => { drawWaves(); requestDraw(); });

@@ -3,6 +3,7 @@
 #   bash empaquetado/bajar-dependencias.sh [CARPETA]     por defecto: vendor/
 set -euo pipefail
 cd "$(dirname "$0")/.."
+raiz=$PWD
 destino=$(realpath -m "${1:-vendor}")
 
 rm -rf -- "$destino"
@@ -29,7 +30,11 @@ cp Qt/lib/libicu*.so.* nuevo/Qt/lib/
 for c in "${complementos[@]}"; do
     if [ -d "Qt/plugins/$c" ]; then cp -r "Qt/plugins/$c" nuevo/Qt/plugins/; fi
 done
-cp Qt/translations/qtbase_es.qm nuevo/Qt/translations/
+for idioma in es $(basename -s .po "$raiz"/plaython/idiomas/*.po); do # los botones propios de Qt
+    for t in "Qt/translations/qtbase_$idioma.qm" "Qt/translations/qtbase_${idioma%%_*}.qm"; do
+        if [ -e "$t" ]; then cp "$t" nuevo/Qt/translations/; fi
+    done
+done
 # Complementos de cosas que no van: teclado virtual, pantallas sin escritorio y PDF
 rm -f nuevo/Qt/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.so
 rm -f nuevo/Qt/plugins/platforms/libq{eglfs,linuxfb,vnc,vkkhrdisplay,minimalegl}.so nuevo/Qt/plugins/imageformats/libqpdf.so

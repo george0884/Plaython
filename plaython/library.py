@@ -6,6 +6,7 @@ import time
 import unicodedata
 from collections.abc import Callable
 
+from .i18n import tr
 from .media import find_media, is_url, read_track
 
 SCHEMA = """
@@ -146,8 +147,9 @@ class Library:
         assert field in GROUPS
         return self._rows(
             f"""SELECT {field} AS name, COUNT(*) AS count, MIN(path) AS path,
-            CASE WHEN COUNT(DISTINCT artist)=1 THEN MIN(artist) ELSE 'Varios artistas' END AS artist
-            FROM tracks WHERE kind='audio' GROUP BY {field} ORDER BY {field} COLLATE NOCASE"""
+            CASE WHEN COUNT(DISTINCT artist)=1 THEN MIN(artist) ELSE ? END AS artist
+            FROM tracks WHERE kind='audio' GROUP BY {field} ORDER BY {field} COLLATE NOCASE""",
+            (tr("Varios artistas"),),
         )
 
     def group_tracks(self, field: str, value: str) -> list[dict]:

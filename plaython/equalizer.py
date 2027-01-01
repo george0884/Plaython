@@ -8,6 +8,8 @@ import json
 import math
 from functools import cache
 
+from .i18n import N_, decimal
+
 LIMIT = 12.0  # dB hacia cada lado
 STEP = 0.5
 RATE = 48000  # muestreo con el que se calcula; con otros, la diferencia solo se nota por encima de 15 kHz
@@ -21,24 +23,24 @@ BANDS = {
 # Ancho de cada filtro, en octavas: vez y media la separación entre bandas, para que la curva no haga ondas
 WIDTH = {10: 1.5, 15: 1.0, 31: 0.5}
 PRESETS = {  # con 10 bandas; para las demás cantidades se saca la misma curva
-    "Plano": (0,) * 10,
-    "Rock": (5, 4, 2, 0, -1, -1, 1, 3, 4, 5),
-    "Pop": (-1, 1, 3, 4, 3, 1, 0, -1, -1, -1),
-    "Jazz": (3, 2, 1, 2, -1, -1, 0, 1, 2, 3),
-    "Clásica": (4, 3, 2, 1, 0, 0, 0, 2, 3, 4),
-    "Electrónica": (5, 4, 1, 0, -2, 1, 0, 1, 4, 5),
-    "Hip-hop": (6, 5, 2, 3, -1, -1, 1, 0, 1, 3),
-    "Acústica": (3, 3, 2, 1, 1, 1, 2, 2, 2, 1),
-    "Graves": (7, 6, 5, 3, 1, 0, 0, 0, 0, 0),
-    "Agudos": (0, 0, 0, 0, 0, 1, 3, 4, 5, 6),
-    "Voz": (-3, -2, 0, 2, 4, 4, 3, 2, 0, -1),
-    "Volumen bajo": (7, 5, 2, 0, -1, -1, 0, 1, 3, 5),
+    N_("Plano"): (0,) * 10,
+    N_("Rock"): (5, 4, 2, 0, -1, -1, 1, 3, 4, 5),
+    N_("Pop"): (-1, 1, 3, 4, 3, 1, 0, -1, -1, -1),
+    N_("Jazz"): (3, 2, 1, 2, -1, -1, 0, 1, 2, 3),
+    N_("Clásica"): (4, 3, 2, 1, 0, 0, 0, 2, 3, 4),
+    N_("Electrónica"): (5, 4, 1, 0, -2, 1, 0, 1, 4, 5),
+    N_("Hip-hop"): (6, 5, 2, 3, -1, -1, 1, 0, 1, 3),
+    N_("Acústica"): (3, 3, 2, 1, 1, 1, 2, 2, 2, 1),
+    N_("Graves"): (7, 6, 5, 3, 1, 0, 0, 0, 0, 0),
+    N_("Agudos"): (0, 0, 0, 0, 0, 1, 3, 4, 5, 6),
+    N_("Voz"): (-3, -2, 0, 2, 4, 4, 3, 2, 0, -1),
+    N_("Volumen bajo"): (7, 5, 2, 0, -1, -1, 0, 1, 3, 5),
 }
 
 
 def label(freq: float) -> str:
     """31.5 -> '31,5'; 1250 -> '1,25k'."""
-    return (f"{freq / 1000:g}k" if freq >= 1000 else f"{freq:g}").replace(".", ",")
+    return decimal(f"{freq / 1000:g}k" if freq >= 1000 else f"{freq:g}")
 
 
 def rounded(gain: float) -> float:

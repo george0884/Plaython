@@ -12,7 +12,8 @@ from PySide6.QtGui import QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from . import __version__
+from . import __version__, i18n
+from .i18n import tr
 from .media import to_path
 
 
@@ -29,13 +30,16 @@ def send_to_running(name: str, paths: list[str]) -> bool:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="plaython", description="Reproductor de música y vídeo")
-    parser.add_argument("paths", nargs="*", metavar="ARCHIVO", help="archivos, carpetas, listas M3U o URL")
+    settings = QSettings("plaython", "plaython")
+    i18n.use(settings.value("language", ""))
+    parser = argparse.ArgumentParser(prog="plaython", description=tr("Reproductor de música y vídeo"))
+    parser.add_argument("paths", nargs="*", metavar=tr("ARCHIVO"), help=tr("archivos, carpetas, listas M3U o URL"))
     parser.add_argument("--version", action="version", version=f"Plaython {__version__}")
     args = parser.parse_args()
     paths = [to_path(path) for path in args.paths]
 
     app = QApplication(sys.argv[:1])
+    i18n.use(i18n.language)  # otra vez: los textos propios de Qt necesitan la aplicación
     app.setApplicationName("plaython")
     app.setDesktopFileName("plaython")
     app.setStyle("Fusion")
@@ -49,15 +53,14 @@ def main() -> int:
         from .library import Library
         from .mainwindow import MainWindow
     except OSError as error:  # el módulo mpv no encuentra la biblioteca del sistema
-        print(f"Falta libmpv: {error}", file=sys.stderr, flush=True)
-        QMessageBox.critical(
-            None, "Falta libmpv", f"Instala libmpv con el gestor de paquetes de tu sistema.\n\n{error}"
-        )
+        title, help_text = tr("Falta libmpv"), tr("Instala libmpv con el gestor de paquetes de tu sistema.")
+        print(f"{title}: {error}", file=sys.stderr, flush=True)
+        QMessageBox.critical(None, title, f"{help_text}\n\n{error}")
         return 1
 
     data = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation))
     data.mkdir(parents=True, exist_ok=True)
-    window = MainWindow(Library(str(data / "library.db")), QSettings("plaython", "plaython"))
+    window = MainWindow(Library(str(data / "library.db")), settings)
 
     QLocalServer.removeServer(server_name)  # resto de un cierre inesperado
     server = QLocalServer()

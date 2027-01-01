@@ -2,8 +2,12 @@
 
 Las versiones de **Plaython**. Los números siguen [Versionado Semántico](https://semver.org/lang/es/).
 
-## Sin publicar
+## [0.10.0] — 2027-01-01
 
+- **Plaython en inglés.** Se abre en el idioma del sistema: en español si lo es, y si no, en inglés. Se puede elegir en
+  **Ver → Idioma**. La web y el README también están en inglés.
+- Sumar otro idioma es traducir un archivo, sin programar: [TRANSLATING.md](TRANSLATING.md).
+- Los botones propios del sistema, como Cancelar, salen en el mismo idioma que el programa.
 - El copyright figura a nombre de Oldtheone en el programa, los paquetes, la web y el README.
 
 ## [0.9.0] — 2027-01-01
