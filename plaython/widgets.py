@@ -78,6 +78,70 @@ THEMES = {
         seltext="#ffffff",
         knob="#ffffff",
     ),
+    "Medianoche": dict(
+        base="#000000",
+        panel="#000000",
+        stripe="#0a0a0a",
+        frame="#000000",
+        raised="#161616",
+        line="#2b2b2b",
+        hover="#242424",
+        handle="#3a3a3a",
+        text="#ededed",
+        muted="#a3a3a3",
+        accent="#5eb1ff",
+        select="#17385a",
+        seltext="#ffffff",
+        knob="#ffffff",
+    ),
+    "Bosque": dict(
+        base="#121a16",
+        panel="#151f1a",
+        stripe="#19251f",
+        frame="#0d1410",
+        raised="#1d2b24",
+        line="#2d4338",
+        hover="#284035",
+        handle="#375145",
+        text="#e0ebe4",
+        muted="#9db8a9",
+        accent="#4fcf8b",
+        select="#1f4f38",
+        seltext="#ffffff",
+        knob="#ffffff",
+    ),
+    "Atardecer": dict(
+        base="#1f1620",
+        panel="#251a26",
+        stripe="#2b1f2c",
+        frame="#171018",
+        raised="#33243a",
+        line="#4d3750",
+        hover="#45304a",
+        handle="#5b435f",
+        text="#f4e6ea",
+        muted="#c4a8b8",
+        accent="#ff8f5e",
+        select="#66324a",
+        seltext="#ffffff",
+        knob="#ffffff",
+    ),
+    "Ciruela": dict(
+        base="#191527",
+        panel="#1e192f",
+        stripe="#241e38",
+        frame="#120f1d",
+        raised="#2a2342",
+        line="#413763",
+        hover="#392f5a",
+        handle="#4e4376",
+        text="#eae6f7",
+        muted="#b0a6cf",
+        accent="#b48cff",
+        select="#46357d",
+        seltext="#ffffff",
+        knob="#ffffff",
+    ),
     "Clásico": dict(
         base="#23233a",
         panel="#000000",
@@ -105,18 +169,80 @@ THEMES = {
         handle="#b4bfcc",
         text="#1c242e",
         muted="#5a6878",
-        accent="#1573d1",
+        accent="#146dc6",
         select="#cfe3f8",
         seltext="#0c1a2a",
-        knob="#1573d1",
+        knob="#146dc6",
     ),
+    "Sepia": dict(
+        base="#f5eddd",
+        panel="#fcf6ea",
+        stripe="#f7efdf",
+        frame="#e9ddc6",
+        raised="#fffaf0",
+        line="#d3c2a2",
+        hover="#ecdfc5",
+        handle="#c2ae8a",
+        text="#3b2c1b",
+        muted="#6d5840",
+        accent="#a5521b",
+        select="#f0d5ae",
+        seltext="#2e2013",
+        knob="#a5521b",
+    ),
+    "Lavanda": dict(
+        base="#f5f2fb",
+        panel="#ffffff",
+        stripe="#f8f5fd",
+        frame="#e7e1f4",
+        raised="#ffffff",
+        line="#cbc0e2",
+        hover="#e5dcf5",
+        handle="#b8abd3",
+        text="#282038",
+        muted="#62567a",
+        accent="#7446c7",
+        select="#e0d3f8",
+        seltext="#1f1630",
+        knob="#7446c7",
+    ),
+}
+LIGHT_THEMES = ("Claro", "Sepia", "Lavanda")
+# Variantes de color para cualquier tema: el tono de los oscuros y el de los claros
+ACCENTS = {
+    "Azul": ("#4aa8ff", "#1569c0"),
+    "Turquesa": ("#2fd0c8", "#0b746f"),
+    "Verde": ("#57cf7a", "#1f7a3c"),
+    "Amarillo": ("#f2c033", "#85600a"),
+    "Naranja": ("#ff9a4d", "#b04a0c"),
+    "Rojo": ("#ff7d76", "#c02f2a"),
+    "Rosa": ("#ff82bd", "#b82c74"),
+    "Morado": ("#b794ff", "#7440cc"),
 }
 theme = dict(THEMES["Noche"])  # colores en uso
 
 
-def stylesheet(name: str) -> str:
+def _mix(color: str, other: str, amount: float) -> str:
+    """Un color con una parte de otro."""
+    pairs = zip(QColor(color).getRgb()[:3], QColor(other).getRgb()[:3], strict=True)
+    return QColor(*(round(a + (b - a) * amount) for a, b in pairs)).name()
+
+
+def theme_colors(name: str, accent: str = "") -> dict:
+    """Los colores de un tema, con los suyos o con una de las variantes de ACCENTS."""
+    colors = dict(THEMES[name])
+    if accent in ACCENTS:
+        light = name in LIGHT_THEMES
+        if colors["knob"] == colors["accent"]:
+            colors["knob"] = ACCENTS[accent][light]
+        colors["accent"] = ACCENTS[accent][light]
+        colors["select"] = _mix(colors["panel"], colors["accent"], 0.22 if light else 0.35)
+    return colors
+
+
+def stylesheet(name: str, accent: str = "") -> str:
     """Activa un tema y devuelve su hoja de estilo."""
-    theme.update(THEMES[name])
+    theme.update(theme_colors(name, accent))
     style = STYLE
     for key in sorted(theme, key=len, reverse=True):
         style = style.replace(f"@{key}", theme[key])
@@ -159,6 +285,24 @@ def icon(name: str, active: bool = False) -> QIcon:
     QSvgRenderer(QByteArray(svg.replace('"C"', f'"{color}"').encode())).render(painter)
     painter.end()
     return QIcon(pixmap)
+
+
+def color_icon(color: str) -> QIcon:
+    """Un círculo de ese color para los menús; con una marca si está elegido."""
+    result = QIcon()
+    mark = '<path d="M7 12.5l3.5 3.5L17 9" fill="none" stroke="#10141a" stroke-width="2.6"/>'
+    for state, extra in ((QIcon.State.Off, ""), (QIcon.State.On, mark)):
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
+            f'<circle cx="12" cy="12" r="10" fill="{color}"/>{extra}</svg>'
+        )
+        pixmap = QPixmap(64, 64)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        QSvgRenderer(QByteArray(svg.encode())).render(painter)
+        painter.end()
+        result.addPixmap(pixmap, QIcon.Mode.Normal, state)
+    return result
 
 
 def tool_button(name: str, tip: str, size: int = 20) -> QToolButton:

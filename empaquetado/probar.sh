@@ -8,14 +8,14 @@ trap 'rm -rf -- "$trabajo"' EXIT
 export HOME=$trabajo XDG_CONFIG_HOME=$trabajo/config XDG_DATA_HOME=$trabajo/datos XDG_CACHE_HOME=$trabajo/cache
 # TMPDIR propio: si no, le pasaría la canción a un Plaython ya abierto en lugar de abrirse
 export XDG_RUNTIME_DIR=$trabajo TMPDIR=$trabajo
-"$@" --version
+timeout --kill-after=5 60 "$@" --version || { echo "❌ No responde a --version"; exit 1; }
 python3 - "$trabajo/prueba.wav" << 'EOF'
 import sys, wave
 with wave.open(sys.argv[1], "wb") as out:
     out.setparams((2, 2, 44100, 0, "NONE", ""))
     out.writeframes(b"\0" * 44100 * 4 * 3)
 EOF
-timeout --signal=TERM 15 xvfb-run -a "$@" "$trabajo/prueba.wav" > "$trabajo/registro" 2>&1 || true
+timeout --signal=TERM --kill-after=10 15 xvfb-run -a "$@" "$trabajo/prueba.wav" > "$trabajo/registro" 2>&1 || true
 cat "$trabajo/registro"
 if grep -q Traceback "$trabajo/registro"; then echo "❌ Falló al abrir"; exit 1; fi
 base=$(find "$trabajo/datos" -name library.db)

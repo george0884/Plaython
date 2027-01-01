@@ -22,12 +22,14 @@ permissions:
 
 concurrency:
   group: publicar-version-${{ github.ref }}
-  cancel-in-progress: false
+  # En un PR, lo nuevo sustituye a la revisión anterior; una publicación nunca se corta
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   revisar:
     name: Revisar el código
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -57,6 +59,7 @@ jobs:
   deb:
     name: Armar el .deb y el repositorio
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     outputs:
       firmado: ${{ steps.clave.outputs.firmado }}
     steps:
@@ -106,6 +109,7 @@ jobs:
     name: Instalar en ${{ matrix.imagen }}
     needs: deb
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     container: ${{ matrix.imagen }}
     strategy:
       fail-fast: false
@@ -144,6 +148,7 @@ jobs:
   ppa:
     name: Paquete para Launchpad
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -173,6 +178,7 @@ jobs:
   appimage:
     name: AppImage
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Armar
@@ -187,9 +193,13 @@ jobs:
       - name: Abre en Fedora, sin mpv ni Qt instalados
         run: |
           docker run --rm -v "$PWD:/plaython:ro" fedora:latest bash -euc '
-            dnf install -y -q xorg-x11-server-Xvfb xauth python3 findutils mesa-libGL mesa-libEGL mesa-libgbm \
+            instalar() { timeout --kill-after=10 180 dnf install -y -q "$@" > /dev/null; }
+            paquetes="xorg-x11-server-Xvfb xauth python3 findutils mesa-libGL mesa-libEGL mesa-libgbm \
               mesa-dri-drivers libwayland-client libwayland-egl libX11 libX11-xcb libxcb fontconfig freetype harfbuzz \
-              alsa-lib libdrm dejavu-sans-fonts > /dev/null
+              alsa-lib libdrm dejavu-sans-fonts"
+            # A veces un servidor de Fedora no contesta: se prueba hasta tres veces
+            instalar $paquetes || instalar $paquetes || instalar $paquetes
+            echo "✓ Paquetes de Fedora instalados"
             bash /plaython/empaquetado/probar.sh /plaython/salida/*.AppImage --appimage-extract-and-run'
       - uses: actions/upload-artifact@v7
         with:
@@ -200,6 +210,7 @@ jobs:
     name: Paquete de Arch
     needs: revisar
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       VERSION: ${{ needs.revisar.outputs.version }}
     steps:
@@ -237,6 +248,7 @@ jobs:
     needs: [revisar, deb, probar-deb, ppa, appimage, arch]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     env:
@@ -280,6 +292,7 @@ jobs:
     needs: [deb, release]
     if: needs.deb.outputs.firmado == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       pages: write
       id-token: write

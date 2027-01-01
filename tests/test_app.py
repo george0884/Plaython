@@ -13,8 +13,10 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from plaython import equalizer
+from plaython.dialogs import WelcomeDialog
 from plaython.library import Library
 from plaython.mainwindow import MainWindow
+from plaython.widgets import ACCENTS, THEMES, theme, theme_colors
 from tests.test_core import make_wav
 
 
@@ -155,8 +157,48 @@ def test_shortcuts_modes_and_themes(make_window, music):
     assert window.splitter.isVisible() and window.isFullScreen()
     press(window, "Esc")
     assert not window.isFullScreen() and window.sidebar.isVisible()
-    for name in ("Clásico", "Claro", "Noche"):
+    for name in THEMES:
         window.set_theme(name)
+
+
+def test_every_theme_and_color_is_readable():
+    def contrast(one, other):
+        def light(color):
+            parts = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+            parts = [p / 12.92 if p <= 0.04045 else ((p + 0.055) / 1.055) ** 2.4 for p in parts]
+            return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+
+        high, low = sorted((light(one), light(other)), reverse=True)
+        return (high + 0.05) / (low + 0.05)
+
+    for name in THEMES:
+        for accent in ("", *ACCENTS):
+            c = theme_colors(name, accent)
+            pairs = [("text", "base"), ("text", "panel"), ("text", "raised"), ("muted", "base"), ("muted", "panel")]
+            for front, back in (*pairs, ("seltext", "select"), ("accent", "base")):
+                assert contrast(c[front], c[back]) >= 4.5, (name, accent, front, back)
+
+
+def test_color_variant_is_remembered(make_window):
+    window = make_window()
+    window.set_theme("Claro")
+    window.set_accent("Rosa")
+    assert theme["accent"] == ACCENTS["Rosa"][1]
+    window.set_theme("Bosque")
+    assert theme["accent"] == ACCENTS["Rosa"][0]
+    window.close()
+    window = make_window()
+    assert window.theme_actions["Bosque"].isChecked() and window.accent_actions["Rosa"].isChecked()
+    window.set_accent("")
+    assert theme["accent"] == THEMES["Bosque"]["accent"]
+    window.set_theme("Noche")
+
+
+def test_about_shows_the_author_and_the_web(make_window, monkeypatch):
+    shown = []
+    monkeypatch.setattr(QMessageBox, "about", lambda parent, title, text: shown.append(text))
+    make_window().about()
+    assert "Oldtheone" in shown[0] and 'href="https://george0884.github.io/Plaython/"' in shown[0]
 
 
 def test_equalizer_adjustments_and_stop_after_track(make_window, music):
@@ -600,3 +642,44 @@ def test_shows_the_memory_in_use(make_window):
     wait_for(lambda: window.memory_label.text())
     window.toggle_mini()
     assert not window.memory_label.isVisible()
+
+
+def test_welcome_asks_once_before_going_online(make_window, monkeypatch):
+    checks = []
+    monkeypatch.setattr("plaython.updates.channel", lambda: "appimage")
+    monkeypatch.setattr(MainWindow, "check_updates", lambda self, asked=False: checks.append(asked))
+    window = make_window()
+    window.welcome()
+    (box,) = window.findChildren(WelcomeDialog)
+    assert box.isVisible() and box.covers.isChecked() and box.updates.isChecked()
+    assert not window.online_covers and not checks  # mientras tanto, sin conexión
+    box.reject()
+    assert not window.online_covers and not checks
+    window.close()
+
+    window = make_window()  # no se aceptó: vuelve a salir, con lo de antes marcado
+    window.welcome()
+    (box,) = window.findChildren(WelcomeDialog)
+    assert box.covers.isChecked()
+    box.updates.setChecked(False)
+    box.accept()
+    assert window.online_covers and window.online_action.isChecked() and not window.notices_action.isChecked()
+    assert checks == [False]
+    window.close()
+
+    window = make_window()
+    window.welcome()
+    assert not window.findChildren(WelcomeDialog) and len(checks) == 2
+    assert window.online_covers and not window.notices_action.isChecked()
+
+
+def test_welcome_leaves_updates_to_apt(make_window, monkeypatch):
+    monkeypatch.setattr("plaython.updates.channel", lambda: "apt")
+    window = make_window()
+    window.welcome()
+    (box,) = window.findChildren(WelcomeDialog)
+    assert box.updates is None
+    box.covers.setChecked(False)
+    box.accept()
+    assert not window.online_covers
+    assert window.settings.value("online_covers", type=bool) is False

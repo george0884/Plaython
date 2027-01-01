@@ -453,7 +453,7 @@ document.querySelectorAll("[data-copy]").forEach((button) => button.addEventList
 addEventListener("resize", () => { drawWaves(); requestDraw(); });
 let saved = null;
 try { saved = localStorage.getItem("tema"); } catch { /* sin almacenamiento */ }
-if (["clasico", "claro"].includes(saved)) setTheme(saved);
+if (saved && document.querySelector(`[data-theme-name="${CSS.escape(saved)}"]`)) setTheme(saved);
 showGains();
 drawWaves();
 requestDraw();

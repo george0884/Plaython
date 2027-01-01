@@ -102,8 +102,13 @@ decodificados o directos al receptor. Bajo el título se ven el formato, la cali
 **Vídeo.** MP4, MKV, AVI, WebM, MOV, WMV y más, con aceleración por hardware. Subtítulos, pistas de audio, capítulos,
 ajustes de imagen, avance por fotogramas y capturas.
 
-**A tu manera.** Temas Noche, Clásico y Claro, cinco visualizaciones, modo compacto y pantalla completa. Velocidad de
-0,5× a 2×, repetición de un tramo A-B, apagado automático y teclas multimedia. Al abrirlo, sigues donde lo dejaste.
+**A tu manera.** Nueve temas, claros y oscuros, que se combinan con ocho colores (**Ver → Tema** y **Ver → Color**).
+Cinco visualizaciones, modo compacto y pantalla completa. Velocidad de 0,5× a 2×, repetición de un tramo A-B, apagado
+automático y teclas multimedia. Al abrirlo, sigues donde lo dejaste.
+
+| Atardecer | Sepia |
+| --- | --- |
+| ![Tema Atardecer](docs/atardecer.webp) | ![Tema Sepia](docs/sepia.webp) |
 
 | Tema clásico | Carátula encontrada en internet |
 | --- | --- |

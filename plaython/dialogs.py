@@ -1,7 +1,8 @@
-"""Ventanas auxiliares: imagen y sincronía, etiquetas y carpetas."""
+"""Ventanas auxiliares: bienvenida, imagen y sincronía, etiquetas y carpetas."""
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -18,6 +19,80 @@ from PySide6.QtWidgets import (
 
 from .library import Library
 from .media import read_tags, write_tags
+from .widgets import theme
+
+LICENSE = "https://github.com/george0884/Plaython/blob/main/LICENSE"
+
+
+class WelcomeDialog(QDialog):
+    """La primera vez: licencia, privacidad y a qué se puede conectar. Hasta pulsar Empezar no se conecta a nada."""
+
+    def __init__(self, covers: bool, updates: bool | None, parent=None):
+        """Con updates en None no se ofrece avisar de versiones nuevas: ya lo hace el sistema."""
+        super().__init__(parent)
+        self.setWindowTitle("Te damos la bienvenida a Plaython")
+        self.setFixedWidth(500)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(10)
+        layout.addWidget(self._text('<span style="font-size:15pt; font-weight:600">Te damos la bienvenida</span>'))
+        link = f'<a style="color:{theme["accent"]}" href="{LICENSE}">GPL-3.0</a>'
+        layout.addWidget(
+            self._text(
+                f"<b>Uso</b><br>Plaython es software libre, con licencia {link}. Puedes usarlo para lo que quieras,"
+                " estudiarlo, cambiarlo y compartirlo. Se ofrece sin ninguna garantía."
+            )
+        )
+        layout.addWidget(
+            self._text(
+                "<b>Privacidad</b><br>No recoge datos: no tiene métricas, publicidad, cuentas ni rastreadores."
+                " Tu biblioteca, tus listas y tus ajustes se quedan en tu equipo."
+            )
+        )
+        layout.addWidget(self._text("<b>Conexión a internet</b><br>Tú decides. Se puede cambiar después en el menú."))
+        self.covers = self._option(
+            "Buscar las carátulas que faltan",
+            "Envía el artista y el álbum (o el título) a MusicBrainz, y baja la imagen de Cover Art Archive.",
+            covers,
+        )
+        self.updates = None
+        if updates is not None:
+            self.updates = self._option(
+                "Avisar de versiones nuevas", "Pregunta a GitHub, una vez al día, cuál es la última.", updates
+            )
+        start = QPushButton("Empezar")
+        start.setDefault(True)
+        start.setStyleSheet(
+            f"background: {theme['accent']}; border-color: {theme['accent']}; color: {theme['base']};"
+            " font-weight: 600; padding: 7px 20px;"
+        )
+        start.clicked.connect(self.accept)
+        layout.addSpacing(6)
+        layout.addWidget(start, alignment=Qt.AlignmentFlag.AlignRight)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        # Qt reserva alto de más para los textos de varias líneas: aquí se ajusta al que ocupan
+        self.setFixedHeight(self.layout().totalHeightForWidth(self.width()))
+
+    def _text(self, text: str) -> QLabel:
+        label = QLabel(text)
+        label.setWordWrap(True)
+        label.setOpenExternalLinks(True)
+        return label
+
+    def _option(self, text: str, detail: str, on: bool) -> QCheckBox:
+        box = QCheckBox(text)
+        box.setChecked(on)
+        box.setAccessibleDescription(detail)
+        note = self._text(detail)
+        note.setStyleSheet(f"color: {theme['muted']}; margin-left: 22px;")
+        row = QVBoxLayout()
+        row.setSpacing(2)
+        row.addWidget(box)
+        row.addWidget(note)
+        self.layout().addLayout(row)
+        return box
 
 
 class AdjustDialog(QDialog):
