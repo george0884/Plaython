@@ -654,3 +654,10 @@ const Sonido = {
   setFade(seconds) { $("fade").value = seconds; fill($("fade")); $("fade").dispatchEvent(new Event("input")); },
   analysers: () => ({ analyser, sides }),
 };
+
+// ---------- Donar: quien llega por el enlace, también desde el programa, ya ve las opciones ----------
+
+const openDonate = () => { if (location.hash === "#donar") document.querySelector(".donate").open = true; };
+addEventListener("hashchange", openDonate);
+document.addEventListener("click", (event) => { if (event.target.closest('a[href="#donar"]')) document.querySelector(".donate").open = true; });
+openDonate();

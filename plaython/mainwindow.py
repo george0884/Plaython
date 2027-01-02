@@ -23,7 +23,7 @@ from PySide6.QtCore import (
     QUrl,
     Signal,
 )
-from PySide6.QtGui import QAction, QActionGroup, QColor, QIcon, QImage, QKeySequence
+from PySide6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QIcon, QImage, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -131,6 +131,7 @@ PASSTHROUGH_NAMES = {
 ATMOS_NAMES = {"hdmi": N_("Directo al receptor por HDMI (con Atmos)")}
 AUTHOR = "https://george0884.github.io/"
 WEB = "https://george0884.github.io/Plaython/"
+DONATE = {"es": WEB + "#donar"}  # en los demás idiomas, la web en inglés
 CODE = "https://github.com/george0884/Plaython"
 CREDITS = "https://github.com/george0884/Plaython/blob/main/CREDITOS.md"
 PRIVACY = N_("""<b>Plaython no recoge datos.</b> No tiene métricas, publicidad, cuentas ni rastreadores. Tu biblioteca,
@@ -2629,7 +2630,17 @@ class MainWindow(QMainWindow):
             + tr("Dolby, DTS y los demás nombres son marcas de sus propietarios, sin relación con este proyecto.")
             + "</small>",
         )
-        QMessageBox.about(self, tr("Acerca de Plaython"), "<br>".join(lines))
+        box = QMessageBox(self)
+        box.setWindowTitle(tr("Acerca de Plaython"))
+        box.setIconPixmap(self.windowIcon().pixmap(64))
+        box.setTextFormat(Qt.TextFormat.RichText)
+        box.setText("<br>".join(lines))
+        donate = box.addButton(tr("Donar"), QMessageBox.ButtonRole.ActionRole)
+        donate.setToolTip(tr("Abre la web, con PayPal, tarjeta o cripto"))
+        box.setDefaultButton(box.addButton(tr("Cerrar"), QMessageBox.ButtonRole.RejectRole))
+        box.exec()
+        if box.clickedButton() is donate:
+            QDesktopServices.openUrl(QUrl(DONATE.get(i18n.language, WEB + "en/#donar")))
 
     # Sesión
 

@@ -269,6 +269,10 @@ empaquetado/demo-web.py` los pone al día.
 Abre un [aviso en GitHub](https://github.com/george0884/Plaython/issues) o escribe por
 [Telegram](https://t.me/The_One_Ultimate_X). Ayuda decir qué distribución usas y qué muestra `plaython --version`.
 
+## Donar
+
+Plaython es gratis y sin publicidad. Si te gusta, puedes [ayudar a que siga creciendo](https://george0884.github.io/Plaython/#donar).
+
 ## Licencia
 
 [GPL-3.0](LICENSE) © 2026 Oldtheone

@@ -256,7 +256,7 @@ msgstr "Library folders"
 msgid "Añadir…"
 msgstr "Add…"
 
-#: plaython/dialogs.py
+#: plaython/dialogs.py plaython/mainwindow.py
 msgid "Cerrar"
 msgstr "Close"
 
@@ -1596,6 +1596,14 @@ msgstr "Credits and licenses"
 #: plaython/mainwindow.py
 msgid "Dolby, DTS y los demás nombres son marcas de sus propietarios, sin relación con este proyecto."
 msgstr "Dolby, DTS and the other names are trademarks of their owners, who are not affiliated with this project."
+
+#: plaython/mainwindow.py
+msgid "Donar"
+msgstr "Donate"
+
+#: plaython/mainwindow.py
+msgid "Abre la web, con PayPal, tarjeta o cripto"
+msgstr "Opens the website, with PayPal, card or crypto"
 
 #: plaython/media.py
 msgid "Este formato no admite etiquetas"

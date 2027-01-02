@@ -227,6 +227,10 @@ Open an [issue on GitHub](https://github.com/george0884/Plaython/issues) or writ
 [Telegram](https://t.me/The_One_Ultimate_X). It helps to say which distribution you use and what `plaython --version`
 shows.
 
+## Donate
+
+Plaython is free and has no ads. If you enjoy it, you can [help it keep growing](https://george0884.github.io/Plaython/en/#donar).
+
 ## License
 
 [GPL-3.0](LICENSE) © 2026 Oldtheone

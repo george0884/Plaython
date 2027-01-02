@@ -752,7 +752,8 @@
     const link = (url, text) => el("a", { href: url, target: "_blank", rel: "noopener" }, text);
     box(T("Acerca de Plaython"), el("div", {}, el("p", {}, el("b", {}, `Plaython ${DEMO.version}`), el("br"), T("Reproductor de música y vídeo de código abierto.")),
       el("p", {}, T("Hecho por {author}", { author: "Oldtheone" }), " · ", link("https://george0884.github.io/", T("sus otros programas")), el("br"), link("https://george0884.github.io/Plaython/", "george0884.github.io/Plaython"), el("br"), link("https://github.com/george0884/Plaython", "github.com/george0884/Plaython")),
-      el("p", {}, "© 2026 Oldtheone", el("br"), T("Software libre con licencia GPL-3.0: úsalo, cámbialo y compártelo."))));
+      el("p", {}, "© 2026 Oldtheone", el("br"), T("Software libre con licencia GPL-3.0: úsalo, cámbialo y compártelo."))),
+      [[T("Donar"), () => { location.hash = ""; location.hash = "donar"; }], [T("Cerrar")]]);
   };
   const details = () => {
     const { track, active } = now();

@@ -186,6 +186,11 @@ kbd.down { transform: translateY(2px); border-bottom-width: 1px; background: var
 .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 [data-theme="clasico"] :is(.button, .pill) { border-radius: 3px; }
 
+.donate { margin-top: 2rem; }
+.donate summary { list-style: none; width: fit-content; }
+.donate summary::-webkit-details-marker { display: none; }
+.donate .actions { margin-top: 16px; }
+
 .shot { position: relative; margin-top: -170px; padding-inline: clamp(18px, 5vw, 64px); max-width: 1368px; }
 .shot img {
   display: block; width: 100%; height: auto; border-radius: var(--radius);

@@ -266,7 +266,7 @@ msgstr ""
 msgid "Añadir…"
 msgstr ""
 
-#: plaython/dialogs.py
+#: plaython/dialogs.py plaython/mainwindow.py
 msgid "Cerrar"
 msgstr ""
 
@@ -1591,6 +1591,14 @@ msgstr ""
 
 #: plaython/mainwindow.py
 msgid "Dolby, DTS y los demás nombres son marcas de sus propietarios, sin relación con este proyecto."
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Donar"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "Abre la web, con PayPal, tarjeta o cripto"
 msgstr ""
 
 #: plaython/media.py plaython/media.py
