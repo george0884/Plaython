@@ -74,6 +74,14 @@ Las portadas son de sus autores y sellos. Plaython las baja para mostrarlas en t
 
 Las letras y los subtítulos son de sus autores. Plaython los baja para mostrarlos en tu equipo; no los reparte.
 
+## Radio
+
+| Servicio | Quién lo hace | Uso |
+|---|---|---|
+| [Radio Browser](https://www.radio-browser.info/) | Radio Browser y su comunidad | Directorio de emisoras, libre y gratuito. Solo cuando eliges un país |
+
+Cada emisora transmite por su cuenta y es responsable de lo que emite. Plaython solo se conecta a ella, no la retransmite.
+
 ## La web
 
 | Proyecto | Autor | Licencia |
@@ -90,7 +98,7 @@ público): © S. Christian Collins, Michael Cowgill y Frank Wen, entre otros.
 
 ## Marcas
 
-Este proyecto **no está afiliado ni respaldado** por Dolby, DTS, Microsoft, Winamp, VideoLAN, Qt, mpv, MetaBrainz, LRCLIB, OpenSubtitles, Google
+Este proyecto **no está afiliado ni respaldado** por Dolby, DTS, Microsoft, Winamp, VideoLAN, Qt, mpv, MetaBrainz, LRCLIB, OpenSubtitles, Radio Browser, Google
 ni ningún otro proyecto o empresa que se menciona. Dolby, Dolby Digital, Dolby TrueHD y Dolby Atmos son marcas de Dolby
 Laboratories; DTS y DTS-HD, de DTS, Inc. Esos y los demás nombres son de sus dueños y se usan solo para indicar
 compatibilidad o de dónde viene una idea. Chromecast es marca de Google LLC; DVD y Blu-ray, de sus dueños. Plaython no es un producto certificado por Dolby ni por DTS.

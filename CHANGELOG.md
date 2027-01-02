@@ -2,6 +2,21 @@
 
 Las versiones de **Plaython**. Los números siguen [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.13.0] — 2027-01-02
+
+- **Radio:** emisoras de todo el mundo por internet. Eliges país, provincia y localidad, y filtras por AM, FM, género o
+  nombre. Plaython no detecta dónde estás ni se conecta hasta que eliges.
+- Si la emisora dice qué está sonando, se ven la canción y el artista, y también la carátula y la letra si las tienes
+  encendidas.
+- Marca con ♥ tus emisoras para tenerlas juntas en **Mis emisoras**. Si se corta la conexión, vuelve a intentarlo.
+
+## [0.12.1] — 2027-01-02
+
+- Las letras de internet también se encuentran si el archivo no dice el artista: se buscan por el título y la duración,
+  o por el nombre del archivo. Si no hay letra o falla la conexión, lo avisa abajo.
+- Botón **Donar** en **Ayuda → Acerca de Plaython** y en la web.
+- Acerca de y la bienvenida explican la licencia con un texto más claro.
+
 ## [0.12.0] — 2027-01-01
 
 - **Letras de canciones** junto a la carátula. Si están sincronizadas siguen la música, y al tocar una línea salta ahí.

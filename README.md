@@ -94,7 +94,7 @@ En Fedora, algunos formatos necesitan los códecs de RPM Fusion.
 También por carpetas, como están en el disco. Favoritos, más reproducidas, listas M3U y un editor de etiquetas para una pista o para cien. Si falta la carátula, la
 busca en internet.
 
-**Música.** MP3, FLAC, OGG, Opus, M4A, WMA, WAV y casi cualquier otro formato, además de radios por URL. Sin pausas
+**Música.** MP3, FLAC, OGG, Opus, M4A, WMA, WAV y casi cualquier otro formato, además de radios de todo el mundo. Sin pausas
 entre pistas, o con fundido de 2 a 12 segundos. La cola se ordena arrastrando. Las letras sincronizadas siguen la canción,
 y el volumen puede quedar parejo entre una y otra.
 
@@ -206,9 +206,22 @@ vuelve a buscar. Se apaga en **Ver → Buscar carátulas en internet**.
 - **Enviar a la tele:** **Reproducción → Enviar a la tele**. La tele y el equipo tienen que estar en la misma red, y el
   cortafuegos debe dejar entrar la conexión. El archivo se envía tal cual: si la tele no conoce el formato, no lo abre.
 - **Letras:** primero usa la del archivo o un `.lrc` o `.txt` con el mismo nombre. Con **Ver → Buscar letras en internet**
-  encendido, las que falten vienen de [LRCLIB](https://lrclib.net/).
+  encendido, las que falten vienen de [LRCLIB](https://lrclib.net/). Si el archivo no dice el artista, busca por el título
+  y la duración.
 - **Subtítulos de internet:** vienen de [OpenSubtitles](https://www.opensubtitles.com/es/consumers), que pide una clave de
   API gratuita. La creas una vez en tu cuenta y la pegas en la ventana de búsqueda.
+
+## Radio
+
+En **Radio**, en el panel de la izquierda, eliges el país y aparecen sus emisoras, de más a menos escuchadas. Después
+puedes acotar por provincia, localidad, AM o FM, género o nombre, y marcar con ♥ las tuyas.
+
+- Suenan por internet: no hace falta antena ni receptor.
+- La lista viene de [Radio Browser](https://www.radio-browser.info/), un directorio que completa su comunidad. Muchas
+  emisoras no dicen su provincia: búscalas por el nombre o con **Sin provincia indicada**. La frecuencia se saca del
+  nombre de la emisora, así que puede faltar.
+- La canción que suena se ve solo si la emisora la anuncia.
+- Una emisora que no esté en la lista se abre con **Archivo → Abrir URL**.
 
 ## Archivos privados
 
@@ -232,6 +245,9 @@ Por su cuenta, solo se conecta a internet para esto, y todo se puede apagar:
 - **Buscar carátulas que faltan:** envía el artista y el álbum (o el título) a MusicBrainz, y baja la imagen de Cover
   Art Archive. Se apaga en **Ver → Buscar carátulas en internet**.
 - **Buscar letras:** viene apagado. Envía el artista, el título, el álbum y la duración a LRCLIB.
+- **Radio:** cuando eliges un país, pide su lista de emisoras a Radio Browser, y al escuchar una se conecta a ella.
+  Plaython no detecta dónde estás. Si la emisora dice qué canción suena, su carátula y su letra se buscan igual que las
+  de tus archivos.
 - **Avisar de versiones nuevas:** pregunta a GitHub, una vez al día, cuál es la última. Se apaga en **Ayuda → Avisar de
   versiones nuevas**. Con apt no lo hace, porque ya avisa el sistema.
 
@@ -268,6 +284,10 @@ empaquetado/demo-web.py` los pone al día.
 
 Abre un [aviso en GitHub](https://github.com/george0884/Plaython/issues) o escribe por
 [Telegram](https://t.me/The_One_Ultimate_X). Ayuda decir qué distribución usas y qué muestra `plaython --version`.
+
+## Donar
+
+Plaython es gratis y sin publicidad. Si te gusta, puedes [ayudar a que siga creciendo](https://george0884.github.io/Plaython/#donar).
 
 ## Licencia
 

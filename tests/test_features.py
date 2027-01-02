@@ -74,7 +74,42 @@ def test_lyrics_from_internet(tmp_path, monkeypatch):
     assert not lyrics.fetch(tmp_path, other) and lyrics.should_fetch(tmp_path, other)
     monkeypatch.setattr(lyrics, "_get", lambda url, limit: b"[]" if "search" in url else b"{}")
     assert not lyrics.fetch(tmp_path, other) and not lyrics.should_fetch(tmp_path, other)
-    assert not lyrics.should_fetch(tmp_path, {**track, "artist": ""})
+    lyrics.retry(tmp_path, other)
+    assert lyrics.should_fetch(tmp_path, other)
+    assert not lyrics.should_fetch(tmp_path, {**track, "artist": "", "duration": 0})
+
+
+def test_lyrics_without_the_artist(tmp_path, monkeypatch):
+    def song(artist, duration, text="[00:01]sí", name="Sur"):
+        return {"trackName": name, "artistName": artist, "duration": duration, "syncedLyrics": text}
+
+    asked, answers = [], []
+
+    def answer(url, limit):
+        asked.append(url)
+        return b"{}" if "/get?" in url else json.dumps(answers).encode()
+
+    monkeypatch.setattr(lyrics, "_get", answer)
+    track = {
+        "path": "/m/x.mp3",
+        "kind": "audio",
+        "artist": "",
+        "title": "Sur (2016 Remaster)",
+        "album": "",
+        "duration": 200.0,
+    }
+    # Casi todas las que duran lo mismo son de Luna: es esa, aunque haya otra con distinta duración
+    answers[:] = [song("Otro", 90, "[00:01]no"), song("Luna", 201), song("luna", 200), song("Raro", 199, "[00:01]no")]
+    assert lyrics.fetch(tmp_path, track) and lyrics.cached(tmp_path, track) == [(1.0, "sí")]
+    # Dos artistas distintos con la misma duración: mejor ninguna
+    unsure = {**track, "duration": 300.0}
+    answers[:] = [song("Luna", 300), song("Otro", 300)]
+    assert lyrics.fetch(tmp_path, unsure) is False and lyrics.cached(tmp_path, unsure) == []
+    # El artista puede estar en el nombre del archivo
+    asked.clear()
+    answers[:] = [song("Los Faroles", 250)]
+    assert lyrics.fetch(tmp_path, {**track, "path": "/m/03 - Los Faroles - Sur.mp3", "duration": 250.0})
+    assert "artist_name=Los+Faroles" in asked[0]
 
 
 # Volumen parejo y carpetas

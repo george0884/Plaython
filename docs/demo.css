@@ -60,6 +60,11 @@
 .c-plays { width: 62px; }
 .c-genre { width: 100px; }
 .c-title .touch-play, .c-menu { display: none; }
+.radio-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 12px 10px; }
+.radio-bar .search { width: 120px; }
+.radio th { padding: 7px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.radio .c-artist, .radio .c-album { width: 96px; }
+.radio .c-plays { width: 128px; }
 .empty { padding: 60px 20px; text-align: center; color: var(--muted) !important; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 14px; }
 .demo .group { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border-radius: 6px; text-align: center; }
@@ -213,6 +218,7 @@
   .c-album, .c-year { display: none; }
   .c-length { width: 56px; }
   .c-artist { width: 32%; }
+  .radio :is(.c-genre, .c-plays) { display: none; }
   .content td { height: 44px; }
   .c-title .touch-play { display: inline-grid; vertical-align: middle; margin-right: 6px; padding: 8px 4px; color: var(--accent); }
   .touch-play .ico { width: 16px; height: 16px; }

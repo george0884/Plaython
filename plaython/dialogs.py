@@ -44,7 +44,7 @@ class WelcomeDialog(QDialog):
         link = f'<a style="color:{theme["accent"]}" href="{LICENSE}">GPL-3.0</a>'
         use = tr(
             "<b>Uso</b><br>Plaython es software libre, con licencia {link}. Puedes usarlo para lo que quieras,"
-            " estudiarlo, cambiarlo y compartirlo. Se ofrece sin ninguna garantía."
+            " estudiarlo, cambiarlo y compartirlo."
         )
         layout.addWidget(self._text(use.format(link=link)))
         layout.addWidget(

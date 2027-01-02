@@ -259,7 +259,7 @@
 
   // ---------- Vistas ----------
 
-  const VIEWS = [["songs", T("Canciones")], ["artist", T("Artistas")], ["album", T("Álbumes")], ["genre", T("Géneros")], ["videos", T("Vídeos")], ["favorites", T("Favoritos")], ["most_played", T("Más reproducidas")], ["recent", T("Añadidas recientemente")], ["folders", T("Carpetas")], ["private", T("Privado")]];
+  const VIEWS = [["songs", T("Canciones")], ["artist", T("Artistas")], ["album", T("Álbumes")], ["genre", T("Géneros")], ["videos", T("Vídeos")], ["favorites", T("Favoritos")], ["most_played", T("Más reproducidas")], ["recent", T("Añadidas recientemente")], ["folders", T("Carpetas")], ["radio", T("Radio")], ["private", T("Privado")]];
   const grouped = (view) => ["artist", "album", "genre"].includes(view);
 
   function drawSide() {
@@ -317,10 +317,58 @@
     return tracks;
   }
 
+  // Emisoras inventadas: aquí suenan los temas de la simulación
+  const PLACES = own(["Buenos Aires", "Córdoba", "Santa Fe"], ["California", "New York", "Texas"]);
+  const CITIES = own(["La Plata", "Villa María", "Rosario"], ["Oakland", "Albany", "Austin"]);
+  const STATIONS = [
+    ["Radio Horizonte", "FM 99.9", "Rock", 0, "MP3 · 128 kb/s"], ["Aurora", "FM 102.3", "Pop", 1, "AAC+ · 64 kb/s"],
+    ["La Posta", "AM 790", "Folk", 2, "MP3 · 96 kb/s"], ["Nocturna", "", "Ambient", 0, "MP3 · 320 kb/s"],
+    ["Del Lago", "AM 1230", "Jazz", 1, "MP3 · 64 kb/s"], ["Ritmo Sur", "FM 95.1", "Pop", 2, "AAC · 128 kb/s"],
+  ].map(([title, dial, genre, place, quality], i) => ({ title: `${title} ${CITIES[place]}`, dial, genre, place: PLACES[place], quality, track: i % audio.length, favorite: false }));
+  const radio = { country: "", place: "", city: "", band: "", playing: null };
+  function drawRadio() {
+    const choose = (label, key, options) => el("select", { "aria-label": label, onchange: (event) => { radio[key] = event.target.value; drawRadio(); } },
+      options.map(([value, text]) => el("option", { value, selected: radio[key] === value }, text)));
+    heading.textContent = T("Radio");
+    const bar = el("div", { class: "radio-bar" }, choose(T("País"), "country", [["", T("Elige tu país…")], ["♥", `♥ ${T("Mis emisoras")}`], ["here", own("Argentina", "United States")]]));
+    const words = plain(state.query).split(/\s+/).filter(Boolean);
+    const shown = !radio.country ? [] : STATIONS.filter((one) => {
+      const text = plain(`${one.title} ${one.genre} ${one.place}`);
+      if (radio.country === "♥" ? !one.favorite : (radio.place && one.place !== radio.place) || !text.includes(plain(radio.city))) return false;
+      return (radio.band === "?" ? !one.dial : one.dial.startsWith(radio.band)) && words.every((word) => text.includes(word));
+    });
+    if (radio.country === "here") {
+      const city = el("input", { type: "text", class: "search", placeholder: T("Localidad…"), "aria-label": T("Localidad…"), value: radio.city, onchange: (event) => { radio.city = event.target.value; drawRadio(); } });
+      bar.append(choose(T("Provincia o estado"), "place", [["", T("Todas las provincias")], ...PLACES.map((one) => [one, one])]), city,
+        choose(T("AM o FM"), "band", [["", T("AM y FM")], ["FM", "FM"], ["AM", "AM"], ["?", T("Sin dial")]]));
+    }
+    count.textContent = shown.length || "";
+    if (!radio.country || (radio.country === "♥" && !shown.length)) {
+      content.replaceChildren(bar, el("div", { class: "empty" }, radio.country ? el("p", {}, T("Marca emisoras con ♥ y aparecerán aquí.")) : [el("p", {}, T("Elige tu país para ver sus emisoras.")), el("p", {}, T("Plaython no detecta dónde estás."))]));
+      return;
+    }
+    const rows = shown.map((one) => {
+      const play = () => {
+        radio.playing = one;
+        playTracks([audio[one.track]]);
+        drawRadio();
+        say(own(`${one.title} es una emisora inventada. En el programa, suenan las de verdad.`, `${one.title} is a made-up station. In the app, you hear the real ones.`), 7000);
+      };
+      const heart = el("button", { type: "button", "aria-pressed": String(one.favorite), "aria-label": one.favorite ? T("Quitar de mis emisoras") : T("Guardar en mis emisoras"), onclick: (event) => { event.stopPropagation(); one.favorite = !one.favorite; drawRadio(); } }, one.favorite ? "♥" : "♡");
+      return el("tr", { tabindex: "0", class: radio.playing === one ? "playing" : "", ondblclick: play, onkeydown: (event) => { if (event.key === "Enter" && event.target.tagName === "TR") play(); } },
+        el("td", { class: "c-favorite" }, heart),
+        el("td", { class: "c-title" }, el("button", { type: "button", class: "touch-play", tabindex: "-1", "aria-label": T("Reproducir"), onclick: play }, icon("play")), one.title),
+        ...[["artist", one.dial], ["genre", one.genre], ["album", one.place], ["plays", one.quality]].map(([name_, text]) => el("td", { class: `c-${name_}` }, text)));
+    });
+    const heads = [["favorite", "♥"], ["title", T("Emisora")], ["artist", T("Dial")], ["genre", T("Género")], ["album", T("Lugar")], ["plays", T("Calidad")]];
+    content.replaceChildren(bar, el("table", { class: "radio" }, el("thead", {}, el("tr", {}, heads.map(([name_, text]) => el("th", { class: `c-${name_}` }, text)))), el("tbody", {}, rows)));
+  }
+
   const COLUMNS = [["♥", "favorite"], [T("Título"), "title"], [T("Artista"), "artist"], [T("Álbum"), "album"], [T("Género"), "genre"], [T("Año"), "year"], [T("Duración"), "length"], [T("Veces"), "plays"]];
   function drawView() {
     const [view, value] = state.view;
     back.hidden = !((grouped(view) || view === "folders") && value !== null);
+    if (view === "radio") { drawRadio(); return; }
     if (view === "private") {
       heading.textContent = T("Privado");
       count.textContent = "";
@@ -751,8 +799,9 @@
   const about = () => {
     const link = (url, text) => el("a", { href: url, target: "_blank", rel: "noopener" }, text);
     box(T("Acerca de Plaython"), el("div", {}, el("p", {}, el("b", {}, `Plaython ${DEMO.version}`), el("br"), T("Reproductor de música y vídeo de código abierto.")),
-      el("p", {}, T("Hecho por {author}", { author: "Oldtheone" }), " · ", link("https://george0884.github.io/", T("sus otros programas")), el("br"), link("https://github.com/george0884/Plaython", "github.com/george0884/Plaython")),
-      el("p", {}, "© 2026 Oldtheone", el("br"), T("Software libre con licencia GPL-3.0, sin ninguna garantía."))));
+      el("p", {}, T("Hecho por {author}", { author: "Oldtheone" }), " · ", link("https://george0884.github.io/", T("sus otros programas")), el("br"), link("https://george0884.github.io/Plaython/", "george0884.github.io/Plaython"), el("br"), link("https://github.com/george0884/Plaython", "github.com/george0884/Plaython")),
+      el("p", {}, "© 2026 Oldtheone", el("br"), T("Software libre con licencia GPL-3.0: úsalo, cámbialo y compártelo."))),
+      [[T("Donar"), () => { location.hash = ""; location.hash = "donar"; }], [T("Cerrar")]]);
   };
   const details = () => {
     const { track, active } = now();

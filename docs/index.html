@@ -32,6 +32,7 @@
   <symbol id="i-stop" viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/></symbol>
   <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM16 5h3v14h-3z"/></symbol>
   <symbol id="i-previous" viewBox="0 0 24 24"><path d="M19 5L9 12l10 7zM5 5h3v14H5z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21C5 15.5 2 12 2 8.2A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 10 2.2C22 12 19 15.5 12 21z"/></symbol>
 </svg>
 
 <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -45,6 +46,7 @@
     <a href="#visualizaciones">Visualizaciones</a>
     <a href="#video">Vídeo</a>
     <a href="https://github.com/george0884/Plaython">GitHub</a>
+    <a href="#donar">Donar</a>
     <a class="lang" href="en/" lang="en" hreflang="en" aria-label="English version">EN</a>
     <a class="pill" href="#instalar">Instalar</a>
   </nav>
@@ -204,6 +206,14 @@
     </div>
   </section>
 
+  <section id="radio" aria-labelledby="radio-title">
+    <h2 id="radio-title">Las radios de tu ciudad, o de la otra punta del mundo</h2>
+    <p>Eliges país, provincia y localidad, y filtras por AM, FM o género. Si la emisora dice qué está sonando, ves la canción y el artista. Suenan por internet, sin antena, y Plaython no detecta dónde estás: el lugar lo pones tú.</p>
+    <figure class="pic">
+      <img src="radio.webp" width="2360" height="1400" loading="lazy" alt="La vista Radio de Plaython con emisoras de Argentina, su frecuencia, su género, su provincia y su calidad">
+    </figure>
+  </section>
+
   <section id="video" aria-labelledby="video-title">
     <h2 id="video-title">Y con los vídeos, sin peros</h2>
     <div class="films">
@@ -289,7 +299,19 @@ sudo apt install plaython</code></pre>
   <section id="privacidad" aria-labelledby="privacy-title">
     <h2 id="privacy-title">Tu música es asunto tuyo</h2>
     <p>Plaython no recoge datos: no tiene métricas, publicidad, cuentas ni rastreadores. Tu biblioteca, tus listas y tus ajustes se quedan en tu equipo.</p>
-    <p>Por su cuenta, solo se conecta a internet para buscar las carátulas que faltan, en MusicBrainz y Cover Art Archive, y para avisarte de versiones nuevas, en GitHub. Las dos cosas se pueden apagar. Las letras y los subtítulos solo se buscan si tú lo pides. <a href="https://github.com/george0884/Plaython#privacidad">Qué se envía exactamente</a></p>
+    <p>Por su cuenta, solo se conecta a internet para buscar las carátulas que faltan, en MusicBrainz y Cover Art Archive, y para avisarte de versiones nuevas, en GitHub. Las dos cosas se pueden apagar. Las letras, los subtítulos y las radios, solo si tú lo pides. <a href="https://github.com/george0884/Plaython#privacidad">Qué se envía exactamente</a></p>
+  </section>
+  <section id="donar" aria-labelledby="donate-title">
+    <h2 id="donate-title">¿Te gusta Plaython?</h2>
+    <p>Es gratis y sin publicidad, y lo va a seguir siendo. Si quieres, puedes ayudar a que siga creciendo.</p>
+    <details class="donate">
+      <summary class="button primary"><svg aria-hidden="true"><use href="#i-heart"/></svg>Donar</summary>
+      <div class="actions">
+        <a class="button" href="https://www.paypal.com/ncp/payment/SDVHVBAL4GMVQ" target="_blank" rel="noopener">PayPal</a>
+        <a class="button" href="https://ceneka.net/theoneultimatex" target="_blank" rel="noopener">Tarjeta o cripto</a>
+      </div>
+      <p class="hint">El pago se hace en la página que elijas. Plaython no ve tus datos.</p>
+    </details>
   </section>
 </main>
 

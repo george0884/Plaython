@@ -6,6 +6,7 @@ carátula se baja una sola vez; lo que no aparece se vuelve a buscar recién des
 """
 
 import contextlib
+import gzip
 import hashlib
 import json
 import re
@@ -79,9 +80,13 @@ def should_fetch(folder: str | Path, track: dict) -> bool:
 
 
 def _get(url: str, limit: int = 2 * 1024 * 1024) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"})
     with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:
-        return answer.read(limit + 1)[:limit]
+        packed = answer.headers.get("Content-Encoding") == "gzip"
+        try:
+            return (gzip.GzipFile(fileobj=answer) if packed else answer).read(limit + 1)[:limit]
+        except EOFError as error:  # se cortó a mitad de camino
+            raise OSError(str(error)) from error
 
 
 def _musicbrainz(kind: str, search: str) -> list[dict]:

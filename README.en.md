@@ -90,7 +90,7 @@ On Fedora, some formats need the RPM Fusion codecs.
 **Library.** Songs, artists, albums, genres and videos, with a search that ignores accents and case. Also by folder,
 just as on the disk. Favorites, most played, M3U playlists and a tag editor for one track or a hundred. If the cover is missing, it looks for it online.
 
-**Music.** MP3, FLAC, OGG, Opus, M4A, WMA, WAV and almost any other format, plus radio by URL. Gapless, or with a 2 to
+**Music.** MP3, FLAC, OGG, Opus, M4A, WMA, WAV and almost any other format, plus radio from all over the world. Gapless, or with a 2 to
 12 second crossfade. Drag to reorder the queue. Synced lyrics follow the song, and the volume can stay even from
 one to the next.
 
@@ -181,9 +181,22 @@ options. They light up when they are on; Dolby and DTS are filled with color whe
 - **Send to TV:** **Playback → Send to TV**. The TV and the computer must be on the same network, and the firewall must
   let the connection in. The file is sent as is: if the TV doesn't support the format, it won't open it.
 - **Lyrics:** first it uses those in the file, or an `.lrc` or `.txt` with the same name. With **View → Look for lyrics
-  online** turned on, missing ones come from [LRCLIB](https://lrclib.net/).
+  online** turned on, missing ones come from [LRCLIB](https://lrclib.net/). If the file
+  doesn't name the artist, it searches by title and length.
 - **Online subtitles:** they come from [OpenSubtitles](https://www.opensubtitles.com/en/consumers), which asks for a free API
   key. Create it once in your account and paste it in the search window.
+
+## Radio
+
+In **Radio**, in the left panel, choose a country to see its stations, most listened first. Then narrow them down by
+province or state, city, AM or FM, genre or name, and mark yours with ♥.
+
+- They play over the internet: no antenna or receiver needed.
+- The list comes from [Radio Browser](https://www.radio-browser.info/), a directory kept by its community. Many stations
+  don't give their province: look for them by name, or with **No province given**. The frequency is taken from the
+  station's name, so it may be missing.
+- The song on air shows up only if the station announces it.
+- Open a station that isn't on the list with **File → Open URL**.
 
 ## Private files
 
@@ -208,6 +221,9 @@ On its own, it only goes online for the following, and you can turn all of it of
   downloads the image from [Cover Art Archive](https://coverartarchive.org/). Turn it off in **View → Look for covers
   online**.
 - **Looking for lyrics:** off by default. It sends the artist, title, album and length to LRCLIB.
+- **Radio:** when you choose a country, it asks Radio Browser for its list of stations, and when you listen to one it
+  connects to it. Plaython does not detect where you are. If the station says what song is on, its cover and lyrics are
+  looked up just like those of your files.
 - **Telling you about new versions:** it asks GitHub for the latest one once a day. Turn it off in **Help → Notify me of
   new versions**. With apt it doesn't ask, because the system already tells you.
 
@@ -226,6 +242,10 @@ To know how much it is used, the author only looks at the public download counte
 Open an [issue on GitHub](https://github.com/george0884/Plaython/issues) or write on
 [Telegram](https://t.me/The_One_Ultimate_X). It helps to say which distribution you use and what `plaython --version`
 shows.
+
+## Donate
+
+Plaython is free and has no ads. If you enjoy it, you can [help it keep growing](https://george0884.github.io/Plaython/en/#donar).
 
 ## License
 

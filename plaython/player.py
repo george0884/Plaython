@@ -10,6 +10,7 @@ from .media import format_time, is_url
 from .playqueue import REPEAT_ONE, PlayQueue
 
 RESUME_FROM = 10  # antes de este segundo no vale la pena recordarlo
+LIVE_MINIMUM = 20  # si una radio dura menos que esto, no es un corte: no funciona
 RESUME_MINIMUM = 60  # los vídeos más cortos empiezan siempre de cero
 
 
@@ -40,6 +41,7 @@ class Player(QObject):
         self.private_session = False  # no anota nada de lo que se ve o se escucha
         self._ready = False  # la pista actual ya está abierta
         self._failures = 0
+        self._heard = 0.0
         self._counted = False
         self.queue_changed.connect(self._prepare_next)
         engine.finished.connect(self._on_finished)
@@ -222,6 +224,7 @@ class Player(QObject):
         self._watching = None
         self.active = True
         self._ready = self._counted = False
+        self._heard = 0.0
         resumed = 0 if start or fade else self._resume_point()
         start = start or resumed
         if fade:
@@ -244,6 +247,7 @@ class Player(QObject):
         self._prepare_next()
 
     def _on_position(self, position: float) -> None:
+        self._heard = position  # al terminar, el motor ya no lo sabe
         duration = self.current["duration"] if self.current else 0
         if self.active and not self._counted and duration and position > duration / 2:
             self._count_play()
@@ -292,12 +296,15 @@ class Player(QObject):
         self.library.mark_played(self.current["path"])
 
     def _on_duration(self, duration: float) -> None:
-        if self.active and self.current and not self.current["duration"]:
+        if self.active and self.current and not self.current["duration"] and not self.current.get("live"):
             self.current["duration"] = duration
             self.library.set_duration(self.current["path"], duration)
 
     def _on_finished(self) -> None:
         if not self.active:
+            return
+        if self.current.get("live") and self._heard > LIVE_MINIMUM and not self.stop_after_current:
+            self._load()  # una radio no termina: se cortó la conexión
             return
         if self._watching:  # visto entero: la próxima vez, desde el principio
             if not self.private_session:

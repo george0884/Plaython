@@ -89,6 +89,7 @@ msgid "Se ve en {name}"
 msgstr "Playing on {name}"
 
 #: plaython/castdialog.py plaython/dialogs.py plaython/mainwindow.py
+#: plaython/radiopage.py
 msgid "Reproducir"
 msgstr "Play"
 
@@ -118,8 +119,8 @@ msgstr "Welcome"
 
 #: plaython/dialogs.py
 #, python-brace-format
-msgid "<b>Uso</b><br>Plaython es software libre, con licencia {link}. Puedes usarlo para lo que quieras, estudiarlo, cambiarlo y compartirlo. Se ofrece sin ninguna garantía."
-msgstr "<b>Use</b><br>Plaython is free software under the {link} license. You can use it for any purpose, study it, change it and share it. It comes with no warranty."
+msgid "<b>Uso</b><br>Plaython es software libre, con licencia {link}. Puedes usarlo para lo que quieras, estudiarlo, cambiarlo y compartirlo."
+msgstr "<b>Use</b><br>Plaython is free software under the {link} license. You can use it for any purpose, study it, change it and share it."
 
 #: plaython/dialogs.py
 msgid "<b>Privacidad</b><br>No recoge datos: no tiene métricas, publicidad, cuentas ni rastreadores. Tu biblioteca, tus listas y tus ajustes se quedan en tu equipo."
@@ -211,7 +212,7 @@ msgstr "Artist"
 msgid "Álbum"
 msgstr "Album"
 
-#: plaython/dialogs.py plaython/widgets.py
+#: plaython/dialogs.py plaython/radiopage.py plaython/widgets.py
 msgid "Género"
 msgstr "Genre"
 
@@ -256,7 +257,7 @@ msgstr "Library folders"
 msgid "Añadir…"
 msgstr "Add…"
 
-#: plaython/dialogs.py
+#: plaython/dialogs.py plaython/mainwindow.py
 msgid "Cerrar"
 msgstr "Close"
 
@@ -561,6 +562,10 @@ msgid "Carpetas"
 msgstr "Folders"
 
 #: plaython/mainwindow.py
+msgid "Radio"
+msgstr "Radio"
+
+#: plaython/mainwindow.py
 msgid "(Desconocido)"
 msgstr "(Unknown)"
 
@@ -613,6 +618,8 @@ msgid ""
 "<ul>\n"
 "<li><b>Carátulas que faltan:</b> envía el artista y el álbum (o el título) a MusicBrainz, y baja la imagen de Cover Art\n"
 "Archive. Se apaga en <b>Ver → Buscar carátulas en internet</b>.</li>\n"
+"<li><b>Radio:</b> cuando eliges un país, le pide su lista de emisoras a Radio Browser, y al escuchar una se conecta a\n"
+"ella. Plaython no detecta dónde estás.</li>\n"
 "<li><b>Letras de canciones:</b> viene apagado. Si lo enciendes en <b>Ver → Buscar letras en internet</b>, envía el\n"
 "artista, el título, el álbum y la duración a LRCLIB.</li>\n"
 "{updates}</ul>\n"
@@ -629,6 +636,8 @@ msgstr ""
 "<ul>\n"
 "<li><b>Missing covers:</b> it sends the artist and album (or title) to MusicBrainz, and downloads the image from Cover Art\n"
 "Archive. Turn it off in <b>View → Look for covers online</b>.</li>\n"
+"<li><b>Radio:</b> when you choose a country, it asks Radio Browser for its list of stations, and when you listen to one it connects to\n"
+"it. Plaython does not detect where you are.</li>\n"
 "<li><b>Song lyrics:</b> off by default. If you turn it on in <b>View → Look for lyrics online</b>, it sends the\n"
 "artist, title, album and length to LRCLIB.</li>\n"
 "{updates}</ul>\n"
@@ -666,6 +675,14 @@ msgstr "1 hour"
 #: plaython/mainwindow.py
 msgid "2 horas"
 msgstr "2 hours"
+
+#: plaython/mainwindow.py
+msgid "No se pudo buscar la letra. Revisa la conexión a internet"
+msgstr "Could not look up the lyrics. Check your internet connection"
+
+#: plaython/mainwindow.py
+msgid "No hay letra de esta canción en internet"
+msgstr "No lyrics for this song were found online"
 
 #: plaython/mainwindow.py
 msgid "Volver"
@@ -1098,6 +1115,11 @@ msgstr "Nothing here yet."
 
 #: plaython/mainwindow.py
 #, python-brace-format
+msgid "{count} emisoras"
+msgstr "{count} stations"
+
+#: plaython/mainwindow.py
+#, python-brace-format
 msgid "{count} pistas · {time}"
 msgstr "{count} tracks · {time}"
 
@@ -1385,6 +1407,10 @@ msgid "No suena nada"
 msgstr "Nothing is playing"
 
 #: plaython/mainwindow.py
+msgid "En vivo"
+msgstr "Live"
+
+#: plaython/mainwindow.py
 #, python-brace-format
 msgid "Volumen: {percent} %"
 msgstr "Volume: {percent}%"
@@ -1571,8 +1597,8 @@ msgid "Código: {link}"
 msgstr "Code: {link}"
 
 #: plaython/mainwindow.py
-msgid "Software libre con licencia GPL-3.0, sin ninguna garantía."
-msgstr "Free software under the GPL-3.0 license, with no warranty."
+msgid "Software libre con licencia GPL-3.0: úsalo, cámbialo y compártelo."
+msgstr "Free software under the GPL-3.0 license: use it, change it and share it."
 
 #: plaython/mainwindow.py
 #, python-brace-format
@@ -1590,12 +1616,25 @@ msgid "Letras: {lyrics}. Subtítulos: {subtitles}."
 msgstr "Lyrics: {lyrics}. Subtitles: {subtitles}."
 
 #: plaython/mainwindow.py
+#, python-brace-format
+msgid "Radios: {projects}."
+msgstr "Radio stations: {projects}."
+
+#: plaython/mainwindow.py
 msgid "Créditos y licencias"
 msgstr "Credits and licenses"
 
 #: plaython/mainwindow.py
 msgid "Dolby, DTS y los demás nombres son marcas de sus propietarios, sin relación con este proyecto."
 msgstr "Dolby, DTS and the other names are trademarks of their owners, who are not affiliated with this project."
+
+#: plaython/mainwindow.py
+msgid "Donar"
+msgstr "Donate"
+
+#: plaython/mainwindow.py
+msgid "Abre la web, con PayPal, tarjeta o cripto"
+msgstr "Opens the website, with PayPal, card or crypto"
 
 #: plaython/media.py
 msgid "Este formato no admite etiquetas"
@@ -1712,6 +1751,102 @@ msgstr "That isn't the PIN."
 #: plaython/private.py
 msgid "Son de 4 a 12 cifras."
 msgstr "It must be 4 to 12 digits."
+
+#: plaython/radiopage.py
+msgid "País"
+msgstr "Country"
+
+#: plaython/radiopage.py
+msgid "Provincia o estado"
+msgstr "Province or state"
+
+#: plaython/radiopage.py
+msgid "Localidad…"
+msgstr "City…"
+
+#: plaython/radiopage.py
+msgid "AM o FM"
+msgstr "AM or FM"
+
+#: plaython/radiopage.py
+msgid "AM y FM"
+msgstr "AM/FM"
+
+#: plaython/radiopage.py
+msgid "Sin dial"
+msgstr "No dial"
+
+#: plaython/radiopage.py
+msgid "Calidad"
+msgstr "Quality"
+
+#: plaython/radiopage.py
+msgid "Dial"
+msgstr "Dial"
+
+#: plaython/radiopage.py
+msgid "Emisora"
+msgstr "Station"
+
+#: plaython/radiopage.py
+msgid "Lugar"
+msgstr "Place"
+
+#: plaython/radiopage.py
+msgid "Probar otra vez"
+msgstr "Try again"
+
+#: plaython/radiopage.py
+msgid "Elige tu país…"
+msgstr "Choose your country…"
+
+#: plaython/radiopage.py
+msgid "Mis emisoras"
+msgstr "My stations"
+
+#: plaython/radiopage.py
+msgid "Elige tu país para ver sus emisoras."
+msgstr "Choose your country to see its stations."
+
+#: plaython/radiopage.py
+msgid "Plaython no detecta dónde estás."
+msgstr "Plaython does not detect where you are."
+
+#: plaython/radiopage.py
+msgid "Buscando emisoras…"
+msgstr "Looking for stations…"
+
+#: plaython/radiopage.py
+msgid "No se pudo abrir el directorio de emisoras. Revisa la conexión a internet."
+msgstr "Could not open the station directory. Check your internet connection."
+
+#: plaython/radiopage.py
+msgid "Todos los géneros"
+msgstr "All genres"
+
+#: plaython/radiopage.py
+msgid "Todas las provincias"
+msgstr "All provinces"
+
+#: plaython/radiopage.py
+msgid "Sin provincia indicada"
+msgstr "No province given"
+
+#: plaython/radiopage.py
+msgid "Marca emisoras con ♥ y aparecerán aquí."
+msgstr "Mark stations with ♥ and they will show up here."
+
+#: plaython/radiopage.py
+msgid "El directorio no tiene emisoras de este país."
+msgstr "The directory has no stations from this country."
+
+#: plaython/radiopage.py
+msgid "Guardar en mis emisoras"
+msgstr "Save to my stations"
+
+#: plaython/radiopage.py
+msgid "Quitar de mis emisoras"
+msgstr "Remove from my stations"
 
 #: plaython/subtitledialogs.py
 msgid "Así se ven los subtítulos"
@@ -1960,6 +2095,3 @@ msgstr "Duration"
 #: plaython/widgets.py
 msgid "Veces"
 msgstr "Plays"
-
-#~ msgid "Plaython ahora se llama Plaython. Tu biblioteca, tus listas y tus ajustes siguen aquí."
-#~ msgstr "Plaython is now called Plaython. Your library, playlists and settings are still here."

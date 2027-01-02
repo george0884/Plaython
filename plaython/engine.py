@@ -147,7 +147,7 @@ class Deck(QObject):
         self.disc_menus = self._knows("disc-menu")  # los menús propios de DVD y Blu-ray: desde mpv 0.42
         if self.disc_menus:
             self.mpv.observe_property("disc-menu-active", lambda _, on: self._emit("disc-menu", bool(on)))
-        for name in ("time-pos", "duration", "pause", "track-list", "audio-params"):
+        for name in ("time-pos", "duration", "pause", "track-list", "audio-params", "metadata"):
             self.mpv.observe_property(name, self._emit)
         self.mpv.event_callback("file-loaded")(lambda _: self._emit("loaded", True))
         self.mpv.event_callback("end-file")(self._on_end)
@@ -221,6 +221,7 @@ class Engine(QObject):
     tracks_changed = Signal()
     devices_changed = Signal()  # se conectó o se quitó una salida de sonido
     disc_menu_changed = Signal(bool)  # el disco muestra su menú
+    announced = Signal(str)  # lo que dice la radio que está sonando
 
     def __init__(self, parent=None, **options):
         super().__init__(parent)
@@ -282,6 +283,10 @@ class Engine(QObject):
         if name == "disc-menu":
             self.disc_menu = value
             self.disc_menu_changed.emit(value)
+            return
+        if name == "metadata":
+            if text := value.get("icy-title"):
+                self.announced.emit(text)
             return
         if name == "time-pos":
             self.visualizer.follow(value)

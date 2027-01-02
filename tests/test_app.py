@@ -163,9 +163,23 @@ def test_color_variant_is_remembered(make_window):
 
 
 def test_about_shows_the_author_and_the_web(make_window, monkeypatch):
-    shown = []
-    monkeypatch.setattr(QMessageBox, "about", lambda parent, title, text: shown.append(text))
-    make_window().about()
+    shown, opened = [], []
+    window = make_window()
+    monkeypatch.setattr("plaython.mainwindow.QDesktopServices.openUrl", lambda url: opened.append(url.toString()))
+
+    def press(name):
+        def run(box):
+            shown.append(box.text())
+            next(b for b in box.buttons() if name in b.text()).click()
+
+        return run
+
+    monkeypatch.setattr(QMessageBox, "exec", press("Cerrar"))
+    window.about()
+    assert not opened
+    monkeypatch.setattr(QMessageBox, "exec", press("Donar"))
+    window.about()
+    assert opened == ["https://george0884.github.io/Plaython/#donar"]
     assert "© 2026 Oldtheone<br>" in shown[0] and 'href="https://george0884.github.io/Plaython/"' in shown[0]
 
 
