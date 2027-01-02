@@ -206,7 +206,8 @@ vuelve a buscar. Se apaga en **Ver → Buscar carátulas en internet**.
 - **Enviar a la tele:** **Reproducción → Enviar a la tele**. La tele y el equipo tienen que estar en la misma red, y el
   cortafuegos debe dejar entrar la conexión. El archivo se envía tal cual: si la tele no conoce el formato, no lo abre.
 - **Letras:** primero usa la del archivo o un `.lrc` o `.txt` con el mismo nombre. Con **Ver → Buscar letras en internet**
-  encendido, las que falten vienen de [LRCLIB](https://lrclib.net/).
+  encendido, las que falten vienen de [LRCLIB](https://lrclib.net/). Si el archivo no dice el artista, busca por el título
+  y la duración.
 - **Subtítulos de internet:** vienen de [OpenSubtitles](https://www.opensubtitles.com/es/consumers), que pide una clave de
   API gratuita. La creas una vez en tu cuenta y la pegas en la ventana de búsqueda.
 

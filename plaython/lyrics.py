@@ -6,6 +6,7 @@ import re
 import time
 import urllib.error
 import urllib.parse
+from collections import Counter
 from pathlib import Path
 
 import mutagen
@@ -21,6 +22,7 @@ _TIME = re.compile(r"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]")
 _WORD_TIME = re.compile(r"<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>")  # tiempos por palabra: no se usan
 _OFFSET = re.compile(r"^\s*\[offset:\s*([+-]?\d+)\s*\]", re.IGNORECASE | re.MULTILINE)
 _LABEL = re.compile(r"^\s*\[[a-zA-Z#]+:.*\]\s*$")  # [ar:…], [ti:…]
+_DASH = re.compile(r"\s+[-–—]\s+")
 Line = tuple[float | None, str]  # segundo en el que empieza, o None si la letra no está sincronizada
 
 
@@ -114,9 +116,9 @@ def local(path: str) -> list[Line]:
 
 def _key(track: dict) -> str | None:
     artist, title = _clean(track.get("artist", "")), _clean(track.get("title", ""))
-    if not artist or not title or track.get("kind") == "video" or is_url(track["path"]):
-        return None
     length = round(track.get("duration") or 0)
+    if not title or not (artist or length) or track.get("kind") == "video" or is_url(track["path"]):
+        return None
     return hashlib.sha1(f"{fold(artist)}\0{fold(title)}\0{length}".encode()).hexdigest()
 
 
@@ -153,23 +155,68 @@ def _text(answer: object) -> str:
     return (answer.get("syncedLyrics") or answer.get("plainLyrics") or "") if isinstance(answer, dict) else ""
 
 
-def fetch(folder: str | Path, track: dict) -> bool:
-    """Busca y guarda la letra. Si no existe lo anota, para no insistir; un corte de red no cuenta."""
+def _guesses(track: dict) -> list[tuple[str, str]]:
+    """Artista y título para buscar. Sin artista en las etiquetas, prueba con «Artista - Título»."""
+    artist, title = _clean(track.get("artist", "")), _clean(track.get("title", ""))
+    if artist:
+        return [(artist, title)]
+    found = []
+    for text in (title, _clean(Path(track["path"]).stem)):
+        parts = [part.strip() for part in _DASH.split(text) if part.strip()]
+        if len(parts) > 2 and parts[0].isdecimal():  # el número de pista
+            parts = parts[1:]
+        if len(parts) == 2 and not parts[0].isdecimal():
+            found.append((parts[0], parts[1]))
+    return list(dict.fromkeys(found))
+
+
+def _by_artist(artist: str, title: str, album: str, length: int) -> str:
+    text = _text(_ask("get", track_name=title, artist_name=artist, album_name=album, duration=length))
+    if text:
+        return text
+    # Con otro nombre de álbum: vale si es del mismo artista y dura lo mismo
+    for other in _ask("search", track_name=title, artist_name=artist) or []:
+        close = not length or abs((other.get("duration") or 0) - length) <= 3
+        if close and _same_artist(artist, other.get("artistName")) and (text := _text(other)):
+            return text
+    return ""
+
+
+def _by_title(title: str, length: int) -> str:
+    """Sin artista: la que se llama igual y dura lo mismo, si casi todas son de una misma persona o grupo."""
+    if not length:
+        return ""
+    same = [
+        other
+        for other in _ask("search", track_name=title) or []
+        if fold(_clean(other.get("trackName"))) == fold(title)
+        and abs((other.get("duration") or 0) - length) <= 3
+        and _text(other)
+    ]
+    names = Counter(fold(other.get("artistName") or "") for other in same)
+    if not names:
+        return ""
+    name, count = names.most_common(1)[0]
+    if count * 2 <= len(same):  # hay varias distintas: mejor ninguna que la de otra canción
+        return ""
+    same = [other for other in same if fold(other.get("artistName") or "") == name]
+    same.sort(key=lambda other: (not other.get("syncedLyrics"), abs((other.get("duration") or 0) - length)))
+    return _text(same[0])
+
+
+def fetch(folder: str | Path, track: dict) -> bool | None:
+    """Busca y guarda la letra. Si no existe devuelve False y lo anota, para no insistir; None si no se pudo buscar."""
     key = _key(track)
     if not key:
         return False
-    artist, title, album = (_clean(track.get(name, "")) for name in ("artist", "title", "album"))
+    title, album = _clean(track.get("title", "")), _clean(track.get("album", ""))
     length = round(track.get("duration") or 0)
     try:
-        text = _text(_ask("get", track_name=title, artist_name=artist, album_name=album, duration=length))
-        if not text:
-            # Con otro nombre de álbum: vale si es del mismo artista y dura lo mismo
-            for other in _ask("search", track_name=title, artist_name=artist) or []:
-                close = not length or abs((other.get("duration") or 0) - length) <= 3
-                if close and _same_artist(artist, other.get("artistName")) and (text := _text(other)):
-                    break
+        text = next((text for who in _guesses(track) if (text := _by_artist(*who, album, length))), "")
+        if not text and not track.get("artist"):
+            text = _by_title(title, length)
     except (OSError, ValueError, TypeError, AttributeError):  # sin red, servicio caído o respuesta rara
-        return False
+        return None
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     if text:
@@ -177,3 +224,9 @@ def fetch(folder: str | Path, track: dict) -> bool:
     else:
         (folder / f"{key}.none").touch()
     return bool(text)
+
+
+def retry(folder: str | Path, track: dict) -> None:
+    """Olvida que no se encontró, para buscarla otra vez."""
+    if key := _key(track):
+        (Path(folder) / f"{key}.none").unlink(missing_ok=True)

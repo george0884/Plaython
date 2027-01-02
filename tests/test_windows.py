@@ -81,6 +81,7 @@ def test_lyrics_from_internet_only_if_asked(make_window, tmp_path, monkeypatch):
     window.player.private_session = False
     window._show_lyrics()
     wait_for(lambda: asked == ["Mar"])
+    wait_for(lambda: "No hay letra" in window.statusBar().currentMessage())
     window.player.queue.items, window.player.queue.index = [], -1
 
 

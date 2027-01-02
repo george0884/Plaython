@@ -663,6 +663,14 @@ msgid "2 horas"
 msgstr ""
 
 #: plaython/mainwindow.py
+msgid "No se pudo buscar la letra. Revisa la conexión a internet"
+msgstr ""
+
+#: plaython/mainwindow.py
+msgid "No hay letra de esta canción en internet"
+msgstr ""
+
+#: plaython/mainwindow.py
 msgid "Volver"
 msgstr ""
 

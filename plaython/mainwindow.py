@@ -232,6 +232,7 @@ class LyricsThread(QThread):
     """Busca en internet la letra de una canción sin congelar la ventana."""
 
     found = Signal(str)
+    missing = Signal(str, str)  # la pista y el motivo
 
     def __init__(self, folder: str, track: dict, parent=None):
         super().__init__(parent)
@@ -239,8 +240,13 @@ class LyricsThread(QThread):
         self.track = track
 
     def run(self) -> None:
-        if lyrics.fetch(self._folder, self.track):
+        found = lyrics.fetch(self._folder, self.track)
+        if found:
             self.found.emit(self.track["path"])
+        elif found is None:
+            self.missing.emit(self.track["path"], tr("No se pudo buscar la letra. Revisa la conexión a internet"))
+        else:
+            self.missing.emit(self.track["path"], tr("No hay letra de esta canción en internet"))
 
 
 class DiscThread(QThread):
@@ -2116,12 +2122,17 @@ class MainWindow(QMainWindow):
         self._lyrics_wanted = None
         self._lyrics_thread = LyricsThread(self.lyrics_folder, track, self)
         self._lyrics_thread.found.connect(self._on_lyrics_found)
+        self._lyrics_thread.missing.connect(self._on_lyrics_missing)
         self._lyrics_thread.finished.connect(self._on_lyrics_done)
         self._lyrics_thread.start()
 
     def _on_lyrics_found(self, path: str) -> None:
         if self.player.current and self.player.current["path"] == path:
             self._show_lyrics()
+
+    def _on_lyrics_missing(self, path: str, reason: str) -> None:
+        if self.player.current and self.player.current["path"] == path:
+            self.statusBar().showMessage(reason, 6000)
 
     def _on_lyrics_done(self) -> None:
         if self._lyrics_wanted:
@@ -2134,6 +2145,8 @@ class MainWindow(QMainWindow):
     def set_online_lyrics(self, on: bool) -> None:
         self.online_lyrics = on
         self.settings.setValue("online_lyrics", on)
+        if on and self.player.current:  # si lo vuelven a encender, se busca otra vez
+            lyrics.retry(self.lyrics_folder, self.player.current)
         self._show_lyrics()
 
     # Salida de sonido y volumen parejo
@@ -2715,6 +2728,7 @@ class MainWindow(QMainWindow):
         if self._lyrics_thread:
             self._lyrics_wanted = None
             self._lyrics_thread.found.disconnect()
+            self._lyrics_thread.missing.disconnect()
             self._lyrics_thread.finished.disconnect()
             self._lyrics_thread.wait()
         if self._update_thread:
