@@ -7,6 +7,7 @@ from .i18n import tr
 from .media import is_url
 from .player import Player
 from .playqueue import REPEAT_ALL, REPEAT_OFF, REPEAT_ONE
+from .radio import on_air
 
 SERVICE = "org.mpris.MediaPlayer2.plaython"
 PATH = "/org/mpris/MediaPlayer2"
@@ -52,7 +53,7 @@ class _Player(QDBusAbstractAdaptor):
         return "Playing" if self._player.playing else "Paused"
 
     def metadata(self) -> dict:
-        track = self._player.current
+        track = on_air(self._player.current)
         if not track:
             return {"mpris:trackid": QDBusObjectPath("/org/mpris/MediaPlayer2/TrackList/NoTrack")}
         if track.get("private"):  # ni el título ni nada: lo muestran el panel y la pantalla de bloqueo

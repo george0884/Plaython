@@ -52,7 +52,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import __version__, covers, discs, equalizer, i18n, integration, lyrics, updates
+from . import __version__, covers, discs, equalizer, i18n, integration, lyrics, radio, updates
 from .castdialog import CastDialog
 from .desktop import Desktop
 from .dialogs import AdjustDialog, DiscDialog, FoldersDialog, TagDialog, WelcomeDialog
@@ -76,6 +76,7 @@ from .playlists import read_m3u, write_m3u
 from .playqueue import REPEAT_ALL, REPEAT_OFF, REPEAT_ONE
 from .previews import Previews
 from .private import KidsLock, PasswordDialog, PinDialog, VaultThread
+from .radiopage import RadioPage
 from .subtitledialogs import SubtitleSearchDialog, SubtitleStyleDialog, mpv_style, read_style
 from .vault import SCHEME, Vault, VaultError, free_name
 from .widgets import (
@@ -113,6 +114,7 @@ VIEW_NAMES = {
     "most_played": N_("Más reproducidas"),
     "recent": N_("Añadidas recientemente"),
     "folders": N_("Carpetas"),
+    "radio": N_("Radio"),
     "private": N_("Privado"),
 }
 UNKNOWN = N_("(Desconocido)")
@@ -140,6 +142,8 @@ tus listas y tus ajustes se quedan en tu equipo.
 <ul>
 <li><b>Carátulas que faltan:</b> envía el artista y el álbum (o el título) a MusicBrainz, y baja la imagen de Cover Art
 Archive. Se apaga en <b>Ver → Buscar carátulas en internet</b>.</li>
+<li><b>Radio:</b> cuando eliges un país, le pide su lista de emisoras a Radio Browser, y al escuchar una se conecta a
+ella. Plaython no detecta dónde estás.</li>
 <li><b>Letras de canciones:</b> viene apagado. Si lo enciendes en <b>Ver → Buscar letras en internet</b>, envía el
 artista, el título, el álbum y la duración a LRCLIB.</li>
 {updates}</ul>
@@ -292,6 +296,7 @@ class MainWindow(QMainWindow):
         covers.forget_old(os.path.join(cache, "covers"))
         self.online_lyrics = settings.value("online_lyrics", False, type=bool)
         self.lyrics_folder = os.path.join(cache, "letras")
+        self.radio_folder = os.path.join(cache, "radios")
         self._lyrics_thread: LyricsThread | None = None
         self._lyrics_wanted: dict | None = None
         # Junto a la biblioteca: es un dato de la persona, no algo que se pueda volver a bajar
@@ -413,7 +418,8 @@ class MainWindow(QMainWindow):
         column.addWidget(self.table, 1)
 
         self.lists = QStackedWidget()
-        for page in (self.table_page, self.groups, welcome):
+        self.radio = RadioPage(self.settings, self.radio_folder)
+        for page in (self.table_page, self.groups, welcome, self.radio):
             self.lists.addWidget(page)
         self.browser = QWidget()
         layout = QVBoxLayout(self.browser)
@@ -841,6 +847,9 @@ class MainWindow(QMainWindow):
         self.table.customContextMenuRequested.connect(self._track_menu)
         self.table.horizontalHeader().sortIndicatorChanged.connect(self.model.sort)
         self.groups.itemActivated.connect(self._open_group)
+        self.radio.chosen.connect(self._play_station)
+        self.radio.count_changed.connect(self._on_stations)
+        self.engine.announced.connect(self._on_announced)
         self.empty_button.clicked.connect(self._on_empty_button)
         self.queue_list.itemDoubleClicked.connect(lambda item: self.player.jump(self.queue_list.row(item)))
         self.queue_list.customContextMenuRequested.connect(self._queue_menu)
@@ -977,6 +986,13 @@ class MainWindow(QMainWindow):
             self.heading.setText(os.path.basename(value) or value if value else tr(VIEW_NAMES[name]))
             self._fill_folder()
             return
+        elif name == "radio":
+            self.heading.setText(tr(VIEW_NAMES[name]))
+            self.model.set_tracks([])
+            self.lists.setCurrentWidget(self.radio)
+            self.radio.set_query(self.search.text())
+            self.radio.open()
+            return
         elif name == "private":
             tracks, title = self.vault.items(), tr(VIEW_NAMES[name])
         elif name == "playlist":
@@ -1014,6 +1030,27 @@ class MainWindow(QMainWindow):
         self.empty_label.setText(texts.get(self.view[0], default))
         self.empty_button.setVisible(self.view[0] not in texts)
         self.lists.setCurrentIndex(2)
+
+    def _on_stations(self, count: int) -> None:
+        if self.view[0] == "radio":
+            self.count.setText(tr("{count} emisoras").format(count=count) if count else "")
+
+    def _play_station(self, station: dict) -> None:
+        if not self.player.private_session:
+            self.radio.saved.heard(station)
+        self.player.play_tracks([radio.track(station)])
+
+    def _on_announced(self, text: str) -> None:
+        """La radio dice qué canción empieza."""
+        track = self.player.current
+        if not track or not track.get("live") or not self.player.active:
+            return
+        song = radio.song(text, track["title"])
+        if song != track.get("song"):
+            track["song"] = song
+            self._show_info(track)
+            self._show_lyrics()
+            self.desktop.update()
 
     def _update_count(self) -> None:
         rows = self.model.rows
@@ -1297,6 +1334,8 @@ class MainWindow(QMainWindow):
             self._fill_groups()
         elif self.view[0] == "folders":
             self._fill_folder()
+        elif self.view[0] == "radio":
+            self.radio.set_query(text)
         else:
             self.model.set_query(text)
             self._update_count()
@@ -1767,6 +1806,7 @@ class MainWindow(QMainWindow):
         self._show_info(track)
         self._show_lyrics()
         self.model.set_playing(track["path"] if track else "")
+        self.radio.set_playing(track["path"] if track else "")
         self._mark_queue()
         self.seek.setRange(0, int((track["duration"] if track else 0) * 1000))
         self.seek.setValue(0)
@@ -1776,6 +1816,7 @@ class MainWindow(QMainWindow):
             self.show_now_playing()
 
     def _show_info(self, track: dict | None) -> None:
+        track = radio.on_air(track)
         self._file_quality = read_quality(track["path"]) if track else (0, 0)
         cover = read_cover(track["path"]) if track else None
         if track and not cover and self.online_covers and not self.player.private_session:
@@ -1788,7 +1829,8 @@ class MainWindow(QMainWindow):
             self.thumb.clear()
             self.setWindowTitle("Plaython")
             return
-        self.info.setText("\n".join(part for part in (track["title"], track["artist"]) if part))
+        who = " · ".join(part for part in (track["artist"], track.get("station")) if part)
+        self.info.setText("\n".join(part for part in (track["title"], who) if part))
         self.info.setToolTip(track["title"])
         self.thumb.setPixmap(cover_pixmap(cover, track["album"] or track["title"], 48))
         self.setWindowTitle("Plaython" if track.get("private") else f"{track['title']} – Plaython")
@@ -1872,13 +1914,17 @@ class MainWindow(QMainWindow):
             self._show_sound_format()
 
     def _on_duration(self, duration: float) -> None:
-        if self.player.active:
+        if self.player.active and not self.player.current.get("live"):
             self.seek.setRange(0, int(duration * 1000))
             self._show_time(self.seek.value() / 1000)
 
     def _show_time(self, position: float) -> None:
         """Transcurrido y duración; el que se tocó muestra en su lugar lo que falta, en negativo."""
         duration = self.seek.maximum() // 1000
+        if self.player.active and self.player.current and self.player.current.get("live"):
+            self.elapsed.setText(format_time(position))
+            self.total.setText(tr("En vivo"))
+            return
         remaining = f"−{format_time(duration - int(position))}" if duration else ""
         self.elapsed.setText(remaining if remaining and self._remaining == "elapsed" else format_time(position))
         self.total.setText(remaining if remaining and self._remaining == "total" else format_time(duration))
@@ -2099,13 +2145,17 @@ class MainWindow(QMainWindow):
     # Letras
 
     def _show_lyrics(self) -> None:
-        track, lines = self.player.current, []
+        track, lines = radio.on_air(self.player.current), []
+        if track and track.get("live") and not track.get("song"):
+            track = None  # es el nombre de la emisora, no una canción
         if track and track["kind"] == "audio" and self.lyrics_action.isChecked():
             lines = lyrics.local(track["path"])
             if not lines and self.online_lyrics and not self.player.private_session:
                 lines = lyrics.cached(self.lyrics_folder, track)
                 if not lines and lyrics.should_fetch(self.lyrics_folder, track):
                     self._fetch_lyrics(track)
+            if track.get("live"):  # no se sabe por dónde va la canción: la letra, sin seguirla
+                lines = [(None, text) for _, text in lines]
         self.lyrics.set_lines(lines)
         self._place_lyrics()
 
@@ -2131,7 +2181,7 @@ class MainWindow(QMainWindow):
             self._show_lyrics()
 
     def _on_lyrics_missing(self, path: str, reason: str) -> None:
-        if self.player.current and self.player.current["path"] == path:
+        if self.player.current and not self.player.current.get("live") and self.player.current["path"] == path:
             self.statusBar().showMessage(reason, 6000)
 
     def _on_lyrics_done(self) -> None:
@@ -2637,6 +2687,7 @@ class MainWindow(QMainWindow):
             tr("Funciona gracias a {projects}.").format(projects="mpv, FFmpeg, Qt, PySide6, python-mpv, mutagen"),
             tr("Carátulas de internet: {projects}.").format(projects="MusicBrainz, Cover Art Archive"),
             tr("Letras: {lyrics}. Subtítulos: {subtitles}.").format(lyrics="LRCLIB", subtitles="OpenSubtitles"),
+            tr("Radios: {projects}.").format(projects="Radio Browser"),
             link(CREDITS, tr("Créditos y licencias")),
             "",
             "<small>"
@@ -2675,7 +2726,7 @@ class MainWindow(QMainWindow):
         session = json.loads(self.settings.value("session", "{}"))
         session["paths"] = [path for path in session.get("paths", ()) if not path.startswith(f"{SCHEME}://")]
         if session.get("paths"):
-            tracks = [self.library.track(path) for path in session["paths"]]
+            tracks = [self.radio.saved.find(path) or self.library.track(path) for path in session["paths"]]
             self.player.restore(tracks, session["index"], session["position"])
             self.show_library()
         self.set_shuffle(self.settings.value("shuffle", "false") in (True, "true"))
@@ -2701,7 +2752,7 @@ class MainWindow(QMainWindow):
         return {
             "paths": [queue.items[index]["path"] for index in kept],
             "index": kept.index(queue.index) if here else 0,
-            "position": self.engine.position if here else 0,
+            "position": self.engine.position if here and not queue.current.get("live") else 0,
         }
 
     def closeEvent(self, event) -> None:
@@ -2717,6 +2768,7 @@ class MainWindow(QMainWindow):
             self._cover_thread.found.disconnect()
             self._cover_thread.finished.disconnect()
             self._cover_thread.wait()
+        self.radio.close_thread()
         if self._cast:
             self._cast.close()
         if self._vault_thread:

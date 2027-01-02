@@ -117,7 +117,9 @@ def local(path: str) -> list[Line]:
 def _key(track: dict) -> str | None:
     artist, title = _clean(track.get("artist", "")), _clean(track.get("title", ""))
     length = round(track.get("duration") or 0)
-    if not title or not (artist or length) or track.get("kind") == "video" or is_url(track["path"]):
+    if not title or not (artist or length) or track.get("kind") == "video":
+        return None
+    if is_url(track["path"]) and not track.get("live"):
         return None
     return hashlib.sha1(f"{fold(artist)}\0{fold(title)}\0{length}".encode()).hexdigest()
 
@@ -171,8 +173,8 @@ def _guesses(track: dict) -> list[tuple[str, str]]:
 
 
 def _by_artist(artist: str, title: str, album: str, length: int) -> str:
-    text = _text(_ask("get", track_name=title, artist_name=artist, album_name=album, duration=length))
-    if text:
+    # En una radio no se sabe cuánto dura
+    if length and (text := _text(_ask("get", track_name=title, artist_name=artist, album_name=album, duration=length))):
         return text
     # Con otro nombre de álbum: vale si es del mismo artista y dura lo mismo
     for other in _ask("search", track_name=title, artist_name=artist) or []:
