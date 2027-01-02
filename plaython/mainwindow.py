@@ -2618,7 +2618,7 @@ class MainWindow(QMainWindow):
             tr("Código: {link}").format(link=link(CODE, "github.com/george0884/Plaython")),
             "",
             "© 2026 Oldtheone",
-            tr("Software libre con licencia GPL-3.0, sin ninguna garantía."),
+            tr("Software libre con licencia GPL-3.0: úsalo, cámbialo y compártelo."),
             "",
             tr("Funciona gracias a {projects}.").format(projects="mpv, FFmpeg, Qt, PySide6, python-mpv, mutagen"),
             tr("Carátulas de internet: {projects}.").format(projects="MusicBrainz, Cover Art Archive"),

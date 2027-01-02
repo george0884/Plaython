@@ -118,8 +118,8 @@ msgstr "Welcome"
 
 #: plaython/dialogs.py
 #, python-brace-format
-msgid "<b>Uso</b><br>Plaython es software libre, con licencia {link}. Puedes usarlo para lo que quieras, estudiarlo, cambiarlo y compartirlo. Se ofrece sin ninguna garantía."
-msgstr "<b>Use</b><br>Plaython is free software under the {link} license. You can use it for any purpose, study it, change it and share it. It comes with no warranty."
+msgid "<b>Uso</b><br>Plaython es software libre, con licencia {link}. Puedes usarlo para lo que quieras, estudiarlo, cambiarlo y compartirlo."
+msgstr "<b>Use</b><br>Plaython is free software under the {link} license. You can use it for any purpose, study it, change it and share it."
 
 #: plaython/dialogs.py
 msgid "<b>Privacidad</b><br>No recoge datos: no tiene métricas, publicidad, cuentas ni rastreadores. Tu biblioteca, tus listas y tus ajustes se quedan en tu equipo."
@@ -1571,8 +1571,8 @@ msgid "Código: {link}"
 msgstr "Code: {link}"
 
 #: plaython/mainwindow.py
-msgid "Software libre con licencia GPL-3.0, sin ninguna garantía."
-msgstr "Free software under the GPL-3.0 license, with no warranty."
+msgid "Software libre con licencia GPL-3.0: úsalo, cámbialo y compártelo."
+msgstr "Free software under the GPL-3.0 license: use it, change it and share it."
 
 #: plaython/mainwindow.py
 #, python-brace-format
